@@ -1,3 +1,8 @@
+# Brewfile — home machine configuration (everything)
+#
+# Install: brew bundle
+# Work machines: brew bundle --file=Brewfile.work
+
 tap "arimxyer/tap"
 tap "bysiber/cleardisk"
 tap "dracula/install"
