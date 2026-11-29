@@ -265,8 +265,6 @@ opens a plain shell for broadcast); the tmux config and its README are in adots
 | `otel-collector` | `bin/otel-collector start` | Bare-metal OTel collector (managed, not Homebrew) |
 | `jaeger-ctl` | `zsvc start jaeger` | Bare-metal Jaeger v2 trace storage & UI (`:16686`, OTLP gRPC `:14317`; replaces retired OpenObserve) |
 | `zdots-diagrams` | `zdots-diagrams build` / `zdots-diagrams check` | Compile and drift-check build-time D2/Graphviz SVGs (`docs/diagrams/*.{d2,dot}` → `docs/diagrams/svg/*.svg`) |
-| `openobserve-ctl` | *(deprecated)* | Retired OpenObserve backend — kept only for legacy compatibility; use `jaeger-ctl` |
-| `zdots-o2-query` | *(deprecated)* | Retired OpenObserve query CLI — OpenObserve is no longer the active telemetry backend |
 | `zsvc` | `bin/zsvc health --json` / `bin/zsvc logs all --json` | Unified service registry, machine-readable health, and consolidated log sources |
 | `zsvc map` | `bin/zsvc map --json` | "You are here" discovery card per service — purpose, API kind, auth, health path, runnable example, dependencies; for external tools/AI adopting a service |
 | `zdots-statusd` | `zsvc start status` | Control-plane console at zdots.localhost (:11600), interactive `/map`, and sanitized LAN Atlas at `lan.just3ws.com` — independent of context-engine/PG |

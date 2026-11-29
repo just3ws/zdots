@@ -32,12 +32,12 @@ command -v zdots_trace_log >/dev/null 2>&1 && zdots_trace_log "endpoints_check" 
 
 # ── Per-host metadata. Unknown hosts fall back to "/" + the nginx error log. ──
 declare -A HEALTH=(
-  [llama.localhost]=/health  [embed.localhost]=/health  [o2.localhost]=/healthz
+  [llama.localhost]=/health  [embed.localhost]=/health  [jaeger.localhost]=/
   [zdots.localhost]=/healthz
 )
 declare -A LABEL=(
   [llama.localhost]="Qwen3 chat inference"   [embed.localhost]="Nomic embeddings"
-  [o2.localhost]="OpenObserve (logs/metrics/traces)"
+  [jaeger.localhost]="Jaeger v2 (distributed traces)"
   [zdots.localhost]="Observable Control Plane status console"
   [gemstash.localhost]="RubyGems caching proxy"
   [hister.localhost]="Hister personal search engine"
@@ -45,7 +45,7 @@ declare -A LABEL=(
 )
 declare -A LOGCMD=(
   [llama.localhost]="zsvc logs llama"   [embed.localhost]="zsvc logs embed"
-  [o2.localhost]="zsvc logs o2"         [zdots.localhost]="zsvc logs status"
+  [jaeger.localhost]="zsvc logs jaeger"  [zdots.localhost]="zsvc logs status"
   [gemstash.localhost]="zsvc logs gemstash"
   [hister.localhost]="tail -f $NGINX_ERR"
   [just3ws.localhost]="tail -f $NGINX_ERR"

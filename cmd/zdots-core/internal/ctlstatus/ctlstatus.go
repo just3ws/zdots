@@ -23,7 +23,6 @@ type Status struct {
 	CoreReady         bool   `json:"core_ready"`
 	Colima            bool   `json:"colima"`
 	Jaeger            bool   `json:"jaeger"`
-	OpenObserve       bool   `json:"openobserve"`
 	OTelCollector     bool   `json:"otel_collector"`
 	AIServer          bool   `json:"ai_server"`
 	AIHTTPHealthy     bool   `json:"ai_http_healthy"`
@@ -33,7 +32,6 @@ type Status struct {
 	IntelligenceSuite bool   `json:"intelligence_suite"`
 	Cache             bool   `json:"cache"`
 	Worker            bool   `json:"worker"`
-	O2URL             string `json:"o2_url"`
 	JaegerURL         string `json:"jaeger_url"`
 	AIEndpoint        string `json:"ai_endpoint"`
 	EmbedEndpoint     string `json:"embed_endpoint"`
@@ -59,7 +57,6 @@ func ProbeWithTracer(zdotdir string, tr *otel.Tracer, parent *otel.Span) Status 
 	aiEndpoint := envOr("ZDOTS_AI_ENDPOINT", fmt.Sprintf("http://%s:%s", envOr("ZDOTS_AI_HOST", "127.0.0.1"), envOr("ZDOTS_AI_PORT", "11500")))
 	embedEndpoint := envOr("ZDOTS_AI_EMBED_ENDPOINT", fmt.Sprintf("http://%s:%s", envOr("ZDOTS_EMBED_HOST", "127.0.0.1"), envOr("ZDOTS_EMBED_PORT", "11501")))
 	otlpEndpoint := envOr("ZDOTS_OTLP_ENDPOINT", fmt.Sprintf("http://%s:%s", envOr("ZDOTS_OTEL_HOST", "127.0.0.1"), envOr("ZDOTS_OTEL_HTTP_PORT", "4318")))
-	o2Endpoint := envOr("ZDOTS_O2_ENDPOINT", fmt.Sprintf("http://%s:%s", envOr("ZDOTS_O2_HOST", "127.0.0.1"), envOr("ZDOTS_O2_PORT", "5080")))
 	jaegerEndpoint := envOr("ZDOTS_JAEGER_ENDPOINT", fmt.Sprintf("http://%s:%s", envOr("ZDOTS_JAEGER_HOST", "127.0.0.1"), envOr("ZDOTS_JAEGER_UI_PORT", "16686")))
 	redisHost := envOr("ZDOTS_REDIS_HOST", "127.0.0.1")
 	redisPort := 6379
@@ -69,7 +66,6 @@ func ProbeWithTracer(zdotdir string, tr *otel.Tracer, parent *otel.Span) Status 
 
 	st := Status{
 		AIModel:       "unknown",
-		O2URL:         o2Endpoint,
 		JaegerURL:     jaegerEndpoint,
 		AIEndpoint:    aiEndpoint,
 		EmbedEndpoint: embedEndpoint,
@@ -125,16 +121,7 @@ func ProbeWithTracer(zdotdir string, tr *otel.Tracer, parent *otel.Span) Status 
 		sp.End(st.EmbedServer, "")
 	}()
 
-	// 4. OpenObserve HTTP health (retired — kept for JSON schema compatibility)
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		sp := startProbeSpan(tr, parent, "probe.openobserve")
-		st.OpenObserve = httpOK(o2Endpoint+"/healthz", 2*time.Second)
-		sp.End(st.OpenObserve, "")
-	}()
-
-	// 4b. Jaeger HTTP health
+	// 4. Jaeger HTTP health
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

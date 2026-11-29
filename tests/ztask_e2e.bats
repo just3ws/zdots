@@ -70,7 +70,7 @@ case "${1:-}" in
   up) exit 0 ;;
   status)
     if [[ "${2:-}" == "--json" ]]; then
-      printf '{"colima":true,"openobserve":true,"otel_collector":true,"ai_server":true,"embed_server":true,"intelligence_suite":true,"cache":true}\n'
+      printf '{"colima":true,"jaeger":true,"otel_collector":true,"ai_server":true,"embed_server":true,"intelligence_suite":true,"cache":true}\n'
       exit 0
     fi ;;
 esac

@@ -53,7 +53,6 @@ SERVICES
   postgres  postgresql@V   — Knowledge Layer DB     port 5432   [aliases: pg, db]
   redis     redis          — analytics cache     port 6379   [aliases: cache, kv]
   worker    zdots-worker   — async job queue drain            [aliases: jobs]
-  (o2 / openobserve is deprecated — retired in favor of bare-metal jaeger)
 
 NOTE
   V is ZDOTS_POSTGRES_VERSION (default 18); ` + "`zsvc list`" + ` shows the resolved name.
@@ -158,7 +157,6 @@ func loadCtx(zdotdirOverride string) envCtx {
 	embedHost := bracketIPv6(envOr("ZDOTS_AI_EMBED_HOST", "127.0.0.1"))
 	otelHost := bracketIPv6(envOr("ZDOTS_OTEL_HOST", "127.0.0.1"))
 	jaegerHost := bracketIPv6(envOr("ZDOTS_JAEGER_HOST", "127.0.0.1"))
-	o2Host := bracketIPv6(envOr("ZDOTS_O2_HOST", "127.0.0.1"))
 	stHost := bracketIPv6(envOr("ZDOTS_STATUS_HOST", "127.0.0.1"))
 	gsHost := bracketIPv6(envOr("ZDOTS_GEMSTASH_HOST", "127.0.0.1"))
 	rdHost := bracketIPv6(envOr("ZDOTS_REDIS_HOST", "127.0.0.1"))
@@ -202,23 +200,12 @@ func loadCtx(zdotdirOverride string) envCtx {
 			Name: "jaeger", Display: "jaeger", Label: "com.zdots.jaeger",
 			Log: filepath.Join(state, "jaeger.log"), Ctl: "jaeger-ctl",
 			Endpoint: envOr("ZDOTS_JAEGER_ENDPOINT", fmt.Sprintf("http://%s:%s", jaegerHost, envOr("ZDOTS_JAEGER_UI_PORT", "16686"))),
-			Type:     "launchd", Managed: true, Aliases: []string{"tracing", "trace-ui"},
+			Type:     "launchd", Managed: true, Aliases: []string{"tracing", "trace-ui", "observability"},
 			Install: "install", Start: "start", Stop: "stop", Restart: "restart", Status: "status", Health: "status", Logs: "logs", Validate: "validate",
 			HealthPolicy: "registered", Detail: "Jaeger UI",
 			Purpose:    "Distributed trace storage and query UI", APIKind: "http", Auth: "none (loopback-trusted)",
 			HealthPath: "/", Example: "curl -s http://127.0.0.1:16686/api/services", DependsOn: []string{"otel"},
 			Docs:       "docs/otel-collector-guide.md",
-		},
-		{
-			Name: "o2", Display: "openobserve", Label: "com.zdots.openobserve",
-			Log: filepath.Join(state, "openobserve.log"), Ctl: "openobserve-ctl",
-			Endpoint: envOr("ZDOTS_O2_ENDPOINT", fmt.Sprintf("http://%s:%s", o2Host, envOr("ZDOTS_O2_PORT", "5080"))),
-			Type:     "launchd", Managed: true, Aliases: []string{"openobserve", "observability", "obs", "telemetry-ui"},
-			Install: "install", Start: "start", Stop: "stop", Restart: "restart", Status: "status", Health: "status", Logs: "logs",
-			HealthPolicy: "deprecated",
-			Purpose:      "[DEPRECATED — retired in favor of jaeger] Trace/log/metric storage and query UI", APIKind: "http+sql", Auth: "root creds via openobserve-ctl creds",
-			HealthPath: "/healthz", Example: "curl -s http://127.0.0.1:5080/healthz", DependsOn: []string{"otel"},
-			Docs: "docs/openobserve.md",
 		},
 		{
 			Name: "colima", Display: "colima", Label: "com.zdots.colima-autostart",

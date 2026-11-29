@@ -28,12 +28,12 @@ setup() {
   echo "$output" | jq -e '.discovery.services | contains("zsvc map")' >/dev/null
 }
 
-@test "agent-guide: --json mcp.servers includes o2-mcp and backlog" {
+@test "agent-guide: --json mcp.servers includes ctx-mcp and backlog" {
   command -v jq >/dev/null 2>&1 || skip "jq not installed"
   run "$BIN" --json
   [ "$status" -eq 0 ]
   names="$(echo "$output" | jq -r '.mcp.servers[].name')"
-  [[ "$names" == *"o2-mcp"* ]]
+  [[ "$names" == *"ctx-mcp"* ]]
   [[ "$names" == *"backlog"* ]]
 }
 

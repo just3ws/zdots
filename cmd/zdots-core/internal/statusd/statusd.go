@@ -714,8 +714,8 @@ func (e *serverEnv) renderConsole(live bool) string {
 	}
 
 	epsHTML := fmt.Sprintf(
-		`<li class="mono">o2_url: %s</li><li class="mono">ai_endpoint: %s</li><li class="mono">embed_endpoint: %s</li><li class="mono">otlp_endpoint: %s</li>`,
-		h(st.O2URL), h(st.AIEndpoint), h(st.EmbedEndpoint), h(st.OTLPEndpoint))
+		`<li class="mono">jaeger_url: %s</li><li class="mono">ai_endpoint: %s</li><li class="mono">embed_endpoint: %s</li><li class="mono">otlp_endpoint: %s</li>`,
+		h(st.JaegerURL), h(st.AIEndpoint), h(st.EmbedEndpoint), h(st.OTLPEndpoint))
 
 	refresh := ""
 	toggle := `<a href="/">▶ resume live</a>`
@@ -751,7 +751,7 @@ func (e *serverEnv) svcLink(name string) string {
 	base := strings.SplitN(name, "@", 2)[0]
 	manMap := map[string]string{
 		"llama-server": "llama-ctl", "llama-embed": "llama-ctl",
-		"otel-collector": "otel-collector", "openobserve": "openobserve-ctl", "whisper": "whisper-ctl",
+		"otel-collector": "otel-collector", "jaeger": "jaeger-ctl", "whisper": "whisper-ctl",
 	}
 	man := manMap[base]
 	if man == "" {

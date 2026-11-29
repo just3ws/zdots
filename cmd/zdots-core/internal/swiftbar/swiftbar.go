@@ -383,7 +383,7 @@ Subsystems Monitored:
   🧠 Embeddings  Local embedding server (nomic-embed, port 11501)
   ⚙️ Worker      Async background queue runner (zdots-worker)
   🐳 Colima      Container runtime (Docker socket)
-  📊 Observability OpenObserve log/metric engine & OTel Collector
+  📊 Observability Bare-metal Jaeger v2 & OTel Collector
 `)
 }
 

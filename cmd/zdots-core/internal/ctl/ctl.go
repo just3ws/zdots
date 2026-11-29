@@ -69,7 +69,6 @@ type cfg struct {
 	embedEndpoint  string
 	otlpEndpoint   string
 	jaegerEndpoint string
-	o2Endpoint     string
 	redisHost      string
 	redisPort     string
 	waitTimeout   int
@@ -99,7 +98,6 @@ func loadCfg() cfg {
 		embedEndpoint:  env.EmbedEndpoint(),
 		otlpEndpoint:   env.OTLPEndpoint(),
 		jaegerEndpoint: env.JaegerEndpoint(),
-		o2Endpoint:     env.O2Endpoint(),
 		redisHost:      env.RedisHost(),
 		redisPort:     env.RedisPort(),
 		waitTimeout:   waitTimeout,

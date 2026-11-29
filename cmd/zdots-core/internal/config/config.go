@@ -72,10 +72,6 @@ func (e Env) EmbedEndpoint() string {
 	return e.endpoint("ZDOTS_AI_EMBED_ENDPOINT", "ZDOTS_AI_EMBED_HOST", portKey, "127.0.0.1", "11501")
 }
 
-func (e Env) O2Endpoint() string {
-	return e.endpoint("ZDOTS_O2_ENDPOINT", "ZDOTS_O2_HOST", "ZDOTS_O2_PORT", "127.0.0.1", "5080")
-}
-
 func (e Env) JaegerEndpoint() string {
 	return e.endpoint("ZDOTS_JAEGER_ENDPOINT", "ZDOTS_JAEGER_HOST", "ZDOTS_JAEGER_UI_PORT", "127.0.0.1", "16686")
 }

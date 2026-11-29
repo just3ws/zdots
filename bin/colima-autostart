@@ -74,7 +74,7 @@ fi
 log "Docker socket ready: ${socket}"
 
 # Observability is no longer a container workload — OpenObserve runs as a native
-# launchd service (com.zdots.openobserve). Colima is started here only for other
-# container workloads (e.g. the Rails app on a work box). See docs/openobserve.md.
+# launchd service (com.zdots.jaeger). Colima is started here only for other
+# container workloads. See docs/otel-collector-guide.md.
 
 log "colima-autostart: done"

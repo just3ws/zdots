@@ -65,12 +65,6 @@ _assert_help_inert() {
   _assert_help_inert local-ci prune
 }
 
-@test "flag-audit: openobserve-ctl destructive subcommands honor --help" {
-  _assert_help_inert openobserve-ctl reinit
-  _assert_help_inert openobserve-ctl install
-  _assert_help_inert openobserve-ctl serve
-}
-
 @test "flag-audit: otel-collector destructive subcommands honor --help" {
   _assert_help_inert otel-collector stop
   _assert_help_inert otel-collector restart

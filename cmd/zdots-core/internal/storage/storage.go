@@ -70,10 +70,9 @@ type CachesBucket struct {
 }
 
 type LogsBucket struct {
-	StaleDiagsBytes  int64  `json:"stale_diags_bytes"`
-	StaleDiagsCount  int    `json:"stale_diags_count"`
-	OpenObserveBytes int64  `json:"openobserve_bytes"`
-	Status           string `json:"status"`
+	StaleDiagsBytes int64  `json:"stale_diags_bytes"`
+	StaleDiagsCount int    `json:"stale_diags_count"`
+	Status          string `json:"status"`
 }
 
 type BackupsBucket struct {
@@ -168,7 +167,7 @@ func Run(args []string) int {
 	fmt.Printf("  Tool Caches:    %-8s  (uv: %s, codex: %s, npx: %s, brew: %s) [%s]\n",
 		fmtBytes(b.Caches.TotalBytes), fmtBytes(b.Caches.UVBytes), fmtBytes(b.Caches.CodexRuntimesBytes), fmtBytes(b.Caches.NPXBytes), fmtBytes(b.Caches.BrewCacheBytes), b.Caches.Status)
 	fmt.Printf("  Logs/Diags:     %-8s  (stale diags >14d: %s) [%s]\n",
-		fmtBytes(b.Logs.StaleDiagsBytes+b.Logs.OpenObserveBytes), fmtBytes(b.Logs.StaleDiagsBytes), b.Logs.Status)
+		fmtBytes(b.Logs.StaleDiagsBytes), fmtBytes(b.Logs.StaleDiagsBytes), b.Logs.Status)
 	fmt.Printf("  Backups:        %-8s  [%s]\n", fmtBytes(b.Backups.TotalBytes), b.Backups.Status)
 	fmt.Println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 	fmt.Println("Run 'zdots-hygiene' to preview or execute safe cleanup actions.")
@@ -194,7 +193,6 @@ func Collect(home, zdotdir, myRoot string, reserveGB int64) Report {
 		brewCacheBytes int64
 		diagBytes      int64
 		diagCount      int
-		o2Bytes        int64
 		colimaBakBytes int64
 		adotsBakBytes  int64
 		myBakBytes     int64
@@ -299,8 +297,6 @@ func Collect(home, zdotdir, myRoot string, reserveGB int64) Report {
 			}
 		}
 	}()
-	wg.Add(1)
-	go func() { defer wg.Done(); o2Bytes = dirDiskBytes(filepath.Join(home, ".local", "share", "openobserve")) }()
 
 	// 7. Backups
 	wg.Add(1)
@@ -385,10 +381,9 @@ func Collect(home, zdotdir, myRoot string, reserveGB int64) Report {
 				Status:             cachesStatus,
 			},
 			Logs: LogsBucket{
-				StaleDiagsBytes:  diagBytes,
-				StaleDiagsCount:  diagCount,
-				OpenObserveBytes: o2Bytes,
-				Status:           "ok",
+				StaleDiagsBytes: diagBytes,
+				StaleDiagsCount: diagCount,
+				Status:          "ok",
 			},
 			Backups: BackupsBucket{
 				TotalBytes: backupsBytes,

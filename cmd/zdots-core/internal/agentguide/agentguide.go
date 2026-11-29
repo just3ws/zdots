@@ -61,7 +61,6 @@ func Run(args []string) int {
 	env := config.Load(zdotdir)
 	aiEndpoint := env.AIEndpoint()
 	otelEndpoint := env.OTLPEndpoint()
-	o2URL := env.O2Endpoint()
 	jaegerURL := env.JaegerEndpoint()
 	statusURL := fmt.Sprintf("http://%s:%s", env.Get("ZDOTS_STATUS_HOST", "127.0.0.1"), env.Get("ZDOTS_STATUS_PORT", "11600"))
 
@@ -71,7 +70,6 @@ func Run(args []string) int {
 		aiUp       = false
 		aiModelID  = "unknown"
 		otelUp     = false
-		o2Up       = false
 		jaegerUp   = false
 		colimaUp   = false
 		whisperUp  = false
@@ -98,10 +96,6 @@ func Run(args []string) int {
 		otelUp = st.OTelCollector
 		if st.OTLPEndpoint != "" {
 			otelEndpoint = st.OTLPEndpoint
-		}
-		o2Up = st.OpenObserve
-		if st.O2URL != "" {
-			o2URL = st.O2URL
 		}
 		jaegerUp = st.Jaeger
 		if st.JaegerURL != "" {
@@ -150,9 +144,8 @@ func Run(args []string) int {
 				WhisperCPP:  simpleService{Up: whisperUp, Start: "whisper-ctl install"},
 				FabricAI:    simpleService{Up: fabricUp, Start: "brew install fabric-ai"},
 				OTelCol:     endpointService{Up: otelUp, Endpoint: otelEndpoint, Start: "otel-collector start"},
-				Colima:      simpleService{Up: colimaUp, Start: "colima start"},
-				Jaeger:      o2Service{Up: jaegerUp, URL: jaegerURL, Start: "zsvc start jaeger"},
-				OpenObserve: o2Service{Up: o2Up, URL: o2URL, Start: "zsvc start o2"},
+				Colima:     simpleService{Up: colimaUp, Start: "colima start"},
+				Jaeger:     o2Service{Up: jaegerUp, URL: jaegerURL, Start: "zsvc start jaeger"},
 			},
 			AI: aiBlock{
 				Mode:             aiMode,
@@ -198,11 +191,6 @@ func Run(args []string) int {
 						Name:  "ctx-mcp",
 						Tools: []string{"ctx_status", "ctx_query", "ctx_hydrate", "ctx_add_methodology", "ctx_add_lesson", "ctx_capture", "ctx_enqueue", "ctx_jobs"},
 						Note:  "Knowledge Layer — second brain (lessons, methodologies, session residue)",
-					},
-					{
-						Name:  "o2-mcp",
-						Tools: []string{"o2_logs", "o2_errors", "o2_failures", "o2_slow", "o2_service", "o2_trace"},
-						Note:  "Read-only OpenObserve queries — logs/metrics/traces",
 					},
 					{
 						Name:  "backlog",
@@ -342,9 +330,8 @@ type servicesBlock struct {
 	WhisperCPP  simpleService   `json:"whisper_cpp"`
 	FabricAI    simpleService   `json:"fabric_ai"`
 	OTelCol     endpointService `json:"otelcol"`
-	Colima      simpleService   `json:"colima"`
-	Jaeger      o2Service       `json:"jaeger"`
-	OpenObserve o2Service       `json:"openobserve"`
+	Colima     simpleService   `json:"colima"`
+	Jaeger     o2Service       `json:"jaeger"`
 }
 
 type llamaService struct {
@@ -566,17 +553,15 @@ AI/HI handoff:
   zdots-log-analyze upgrade --ai
   zdots-ctx diagnose-log update --tail 160
 
-Live runtime insight (when OpenObserve is up; read-only, local, scrubbed):
-  zdots-o2-query errors --since 1h     recent ERROR/FATAL logs
-  zdots-o2-query failures              error-status spans
-  zdots-o2-query trace <id>            all spans + logs for one trace
+Live trace UI (Jaeger v2, bare-metal):
+  https://jaeger.localhost  (or http://127.0.0.1:16686)
 
 Workstation health:
   zdots-doctor               full check (env, services, observability, PHI posture)
   zdots-doctor --no-runtime  fast mode (own sections only)
 
 These packs include a non-OTel system snapshot, so diagnostics still work when
-the collector or OpenObserve are down.
+the collector or Jaeger are down.
 `, logDir, logDir, logDir)
 
 	head("Live Service Status")

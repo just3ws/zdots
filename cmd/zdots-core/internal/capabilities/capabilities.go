@@ -89,7 +89,6 @@ func Run(args []string) int {
 	// Parallel external probes.
 	var (
 		diskAvail  = "unknown"
-		o2Live     = 0
 		jaegerLive = 0
 		aiLive     = 0
 		embedLive  = 0
@@ -117,16 +116,8 @@ func Run(args []string) int {
 		}
 	}()
 
-	// 3. OpenObserve /healthz (legacy) & Jaeger UI /
-	o2URL := getEnv("ZDOTS_O2_ENDPOINT", fmt.Sprintf("http://%s:%s", getEnv("ZDOTS_O2_HOST", "127.0.0.1"), getEnv("ZDOTS_O2_PORT", "5080")))
+	// 3. Jaeger UI /
 	jaegerURL := getEnv("ZDOTS_JAEGER_ENDPOINT", fmt.Sprintf("http://%s:%s", getEnv("ZDOTS_JAEGER_HOST", "127.0.0.1"), getEnv("ZDOTS_JAEGER_UI_PORT", "16686")))
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if httpOK(o2URL+"/healthz", 2*time.Second) {
-			o2Live = 1
-		}
-	}()
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -462,7 +453,6 @@ func Run(args []string) int {
 				LastTrace:           lastTraceTS,
 				LastTraceAgeSeconds: traceAgeSeconds,
 				Jaeger:              jaegerLive,
-				OpenObserve:         o2Live,
 			},
 			Diagnostics: diagInfo{
 				LogAnalyzer:      diagAvailable,
@@ -729,7 +719,6 @@ type obsInfo struct {
 	LastTrace           string `json:"last_trace"`
 	LastTraceAgeSeconds string `json:"last_trace_age_seconds"`
 	Jaeger              int    `json:"jaeger"`
-	OpenObserve         int    `json:"openobserve"`
 }
 
 type diagInfo struct {

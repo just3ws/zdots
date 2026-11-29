@@ -109,7 +109,7 @@ declare -ga ZDOTS_CAPABILITIES_SERVICES=(
   # Specific service operations
   "services:llama:llama-ctl                                 — Llama.cpp server control"
   "services:llama-caps:llama-caps                           — Capability probe (14-case test suite)"
-  "services:openobserve:openobserve-ctl                     — OpenObserve control"
+  "services:jaeger:jaeger-ctl                           — Jaeger v2 trace backend control"
   "services:otel:otel-collector                             — OTel collector control"
   "services:nginx:nginx-ctl                                 — Nginx reverse proxy control"
 )
@@ -186,7 +186,7 @@ declare -ga ZDOTS_CAPABILITIES_AI=(
 declare -ga ZDOTS_CAPABILITIES_OBSERVABILITY=(
   # Observability queries
   "observability:otel-status:zdots-ctl status               — OTel collector status"
-  "observability:otel-query:zdots-o2-query                  — Query OpenObserve for logs/traces"
+  "docs:diagrams:zdots-diagrams                         — Build and drift-check D2/Graphviz SVGs"
 
   # Command analytics
   "observability:history-analyze:history-analyze            — Analyze command history (SQLite)"

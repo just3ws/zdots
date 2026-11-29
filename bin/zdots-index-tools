@@ -362,7 +362,7 @@ visidata ~/.local/state/zdots/history.sqlite3    # pivot / analyze
 
 **Check runtime errors**
 ```
-zdots-o2-query                         # query OpenObserve logs
+jaeger-ctl                             # bare-metal Jaeger v2 trace UI
 zsvc logs o2                           # tail OpenObserve directly
 ```
 
