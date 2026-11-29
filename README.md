@@ -85,7 +85,7 @@ mp panoramic calibrate media-publication --flow media-publication.v1 --class ope
 
 ## 4. Architecture Diagrams
 
-- **Applies to version:** `0893026.M3`
+- **Applies to version:** `0909026.M3`
 - **Last verified:** `2026-11-28`
 - **Reconfirm by:** `2027-02-26`
 

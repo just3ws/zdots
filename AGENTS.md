@@ -13,7 +13,7 @@ Zdots is a modular, high-performance Zsh configuration ("Observable Control Plan
      Exact task status: Git + Backlog. Session details:
      ~/.config/adots/handoffs/2026-11-28-3.md (local-only). Update before close.
 
-  Platform baseline: Astronomicon epoch 0893026.M3 is stamped across the
+  Platform baseline: Astronomicon epoch 0909026.M3 is stamped across the
   versioned surfaces (zdots, adots, vdots, ztranscribe, media-pipeline,
   just3ws.github.io). ADR-0004 decoupled `my` as an optional private vault
   (`my.structure.v1`), and ADR-0005 consolidated core binaries under
