@@ -495,6 +495,7 @@ func Run(args []string) int {
 				HasColima:     hasColima,
 				Colima:        colimaRes,
 			}),
+			DocsAsCode:   probeDocsAsCode(),
 			HealthErrors: errors,
 		}
 		enc := json.NewEncoder(os.Stdout)
@@ -548,6 +549,7 @@ type reportJSON struct {
 	Diagnostics         diagInfo        `json:"diagnostics"`
 	Brain               brainInfo       `json:"brain"`
 	ServiceSurface      serviceSurface  `json:"service_surface"`
+	DocsAsCode          map[string]bool `json:"docs_as_code"`
 	HealthErrors        int             `json:"health_errors"`
 }
 
@@ -887,4 +889,14 @@ func archName() string {
 	default:
 		return runtime.GOARCH
 	}
+}
+
+func probeDocsAsCode() map[string]bool {
+	tools := []string{"d2", "dot", "typst", "pandoc", "z3", "marp", "groma", "graphify", "mmdc"}
+	out := make(map[string]bool, len(tools))
+	for _, t := range tools {
+		_, err := exec.LookPath(t)
+		out[t] = err == nil
+	}
+	return out
 }

@@ -47,11 +47,13 @@ SERVICES
   llama     llama-server   — AI inference        port 11500  [aliases: ai, server]
   embed     llama-embed    — Embedding server    port 11501  [aliases: llama-embed]
   otel      otel-collector — Telemetry           port 4318   [aliases: telemetry]
-  colima    Colima VM      — Docker runtime                  [aliases: vm, docker]
+  jaeger    jaeger         — Trace UI/storage    port 16686  [aliases: tracing, trace-ui]
+  colima    Colima VM      — Docker runtime (on-demand)      [aliases: vm, docker]
   nginx     nginx          — TLS reverse proxy   80/443      [aliases: web, proxy]
   postgres  postgresql@V   — Knowledge Layer DB     port 5432   [aliases: pg, db]
   redis     redis          — analytics cache     port 6379   [aliases: cache, kv]
   worker    zdots-worker   — async job queue drain            [aliases: jobs]
+  (o2 / openobserve is deprecated — retired in favor of bare-metal jaeger)
 
 NOTE
   V is ZDOTS_POSTGRES_VERSION (default 18); ` + "`zsvc list`" + ` shows the resolved name.
@@ -213,8 +215,8 @@ func loadCtx(zdotdirOverride string) envCtx {
 			Endpoint: envOr("ZDOTS_O2_ENDPOINT", fmt.Sprintf("http://%s:%s", o2Host, envOr("ZDOTS_O2_PORT", "5080"))),
 			Type:     "launchd", Managed: true, Aliases: []string{"openobserve", "observability", "obs", "telemetry-ui"},
 			Install: "install", Start: "start", Stop: "stop", Restart: "restart", Status: "status", Health: "status", Logs: "logs",
-			HealthPolicy: "registered",
-			Purpose:      "Trace/log/metric storage and query UI", APIKind: "http+sql", Auth: "root creds via openobserve-ctl creds",
+			HealthPolicy: "deprecated",
+			Purpose:      "[DEPRECATED — retired in favor of jaeger] Trace/log/metric storage and query UI", APIKind: "http+sql", Auth: "root creds via openobserve-ctl creds",
 			HealthPath: "/healthz", Example: "curl -s http://127.0.0.1:5080/healthz", DependsOn: []string{"otel"},
 			Docs: "docs/openobserve.md",
 		},
@@ -229,7 +231,7 @@ func loadCtx(zdotdirOverride string) envCtx {
 		{
 			Name: "nginx", Display: "nginx", Label: brewLabel(home, "nginx"),
 			Log: filepath.Join(brew, "var", "log", "nginx", "error.log"), Ctl: "nginx-ctl",
-			Endpoint: "https://zdots.localhost (+ llama/embed/o2/gemstash.localhost)",
+			Endpoint: "https://zdots.localhost (+ llama/embed/jaeger/gemstash.localhost)",
 			Type:     "nginx", Managed: true, Aliases: []string{"web", "proxy"},
 			Start: "start", Stop: "stop", Restart: "restart", Status: "status", Health: "status", Logs: "logs", Validate: "validate",
 			HealthPolicy: "registered", Detail: "localhost:80",
@@ -570,7 +572,7 @@ func cmdMap(c envCtx, args []string) int {
 var localURLs = []struct{ name, url string }{
 	{"llama.localhost", "https://llama.localhost/health"},
 	{"embed.localhost", "https://embed.localhost/health"},
-	{"o2.localhost", "https://o2.localhost/healthz"},
+	{"jaeger.localhost", "https://jaeger.localhost/"},
 	{"zdots.localhost", "https://zdots.localhost/healthz"},
 	{"gemstash.localhost", "https://gemstash.localhost/"},
 }

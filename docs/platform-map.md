@@ -1,5 +1,11 @@
 # Platform Map
 
+- **Applies to version:** `0893026.M3`
+- **Last verified:** `2026-11-28`
+- **Reconfirm by:** `2027-02-26`
+
+![Panoramic View Labs and zdots Root Platform](diagrams/svg/platform-ecosystem.svg)
+
 This map records the component boundaries of Mike's personal OS and the local
 projects that depend on it. It separates tracked configuration, runtime
 services, data stores, and externally hosted workloads. Runtime state is a
@@ -34,9 +40,9 @@ hosting conventions.
 |---|---|---|---|
 | **zdots** | `~/.config/zsh` | Zsh environment, command catalog, service registry, local AI and observability control | Normal Git repo; `zdots-ctl` and `zsvc` manage services |
 | **adots** | `~/.homegit` bare repo; work tree `$HOME` | User-level configuration and dotfiles; consolidates historical `gdots` (Git) and `tdots` (Tmux) | Use `adots` / `adots-git`; never treat it as a normal work-tree repo |
-| **my** | `~/my` | Private Knowledge Layer source documents and Context Engine app | Normal Git repo; Markdown vaults are authoritative, PostgreSQL is derived/searchable state |
+| **my** | `~/my` | Optional decoupled private vault (`my.structure.v1`, ADR-0004); opt-in via `$ZDOTS_VAULT_ROOT` | Normal Git repo; Markdown vaults are authoritative, never a required core platform dependency |
 | **vdots** | `~/.config/nvim` | Neovim configuration and editor command shims | Normal Git repo; `~/.config/nvim/bin` is on the shell PATH |
-| **work-ext** | `${ZDOTS_WORK_EXT:-~/.config/zdots-work}` | Work scripts, tenant PHI patterns, and internal company tool wrappers | Independent external repo; never a submodule; fresh per employer |
+| **external-ext** | `${ZDOTS_WORK_EXT:-~/.config/zdots-work}` | Optional local/private extension scripts and pattern overlays | Independent external repo; never a submodule |
 | **media-pipeline** | `~/github.com/just3ws/media-pipeline` | Video intake, transcription, media workflow, and publication | Separate Rails app; local Puma on `127.0.0.1:32000` |
 | **dehum** | `~/github.com/just3ws/dehum` | Audio hum/crackle restoration and synchronization | Separate media tool; invoked as needed, not an always-on service |
 | **WWWorkRemote** | `~/github.com/wwworkremote/wwworkremote` | Personal job-search and synthesis app | Separate project; local Rails route is documented in the URL map |
@@ -78,15 +84,15 @@ flowchart TB
         Ctl --> Launchd[launchd user agents]
         Ctl --> Nginx[nginx system daemon<br/>ports 80 and 443; sudo lifecycle]
         Launchd --> OTel[OpenTelemetry collector<br/>4318]
-        OTel --> O2[OpenObserve<br/>5080]
-        Launchd --> Jaeger[Jaeger query UI<br/>16686]
+        OTel --> Jaeger[Jaeger v2<br/>16686 / 14317]
+        Launchd --> Jaeger
         Launchd --> Llama[llama.cpp<br/>11500]
         Launchd --> Embed[llama.cpp embeddings<br/>11501]
         Launchd --> PG[PostgreSQL 18<br/>database my]
         Launchd --> Redis[Redis<br/>analytics/cache]
     Launchd --> Worker[zdots worker]
     BrewServices[Homebrew services] --> Hister[Hister local search]
-        Nginx --> Context[Context Engine<br/>7010]
+        Nginx --> Statusd[zdots-statusd<br/>11600]
         Nginx --> Media[media-pipeline<br/>32000]
         Nginx --> Atlas[LAN System Atlas<br/>lan.just3ws.com → statusd :11600/map]
         Nginx --> Hister

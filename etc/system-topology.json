@@ -60,8 +60,7 @@
       "hosts": [
         "lan.just3ws.com",
         "*.lan.just3ws.com",
-        "*.lan.phalanxduel.com",
-        "*.lan.wwworkremote.com"
+        "*.lan.phalanxduel.com"
       ],
       "description": "Resolves the local LAN names to the Mac address; this DNS appliance runs separately from the Mac.",
       "lan_hosts": [
@@ -71,10 +70,6 @@
         },
         {
           "host": "*.lan.phalanxduel.com",
-          "status": "active"
-        },
-        {
-          "host": "*.lan.wwworkremote.com",
           "status": "active"
         }
       ],
@@ -145,36 +140,6 @@
           "target": "127.0.0.1:11600",
           "host": "zdots.localhost",
           "note": "Full local operator console"
-        }
-      ]
-    },
-    {
-      "id": "context",
-      "version_key": "my",
-      "label": "Context Engine",
-      "kind": "app",
-      "area": "Applications",
-      "x": 42,
-      "y": 55,
-      "owner": "my / context-engine",
-      "process": "Puma",
-      "port": "7010",
-      "manager": "Context Engine scripts",
-      "href": "https://my.localhost",
-      "health_url": "http://127.0.0.1:7010/up",
-      "description": "Knowledge Layer interface, service health, Panoramic View, and diagnostic workflows.",
-      "hosts": [
-        "my.localhost"
-      ],
-      "lan_alias_candidates": [
-        "my.lan.just3ws.com"
-      ],
-      "routes": [
-        {
-          "path": "/",
-          "target": "127.0.0.1:7010",
-          "host": "my.localhost",
-          "note": "Context Engine / Rails routes including /panoramic and /platform"
         }
       ]
     },
@@ -262,41 +227,6 @@
           "note": "Bare just3ws.localhost redirects to the canonical www host"
         }
       ]
-    },
-    {
-      "id": "wwworkremote",
-      "label": "WWWorkRemote",
-      "kind": "app",
-      "area": "On-demand applications",
-      "x": 11,
-      "y": 70,
-      "owner": "wwworkremote",
-      "process": "Rails / Puma",
-      "port": "31000",
-      "manager": "Project-owned development app",
-      "href": "https://wwworkremote.localhost",
-      "description": "Local job-search and synthesis application; start it when needed.",
-      "hosts": [
-        "wwworkremote.localhost",
-        "wwwr.localhost",
-        "lan.wwworkremote.com"
-      ],
-      "signal": "Run zdots-endpoints to probe the configured route and upstream.",
-      "lan_hosts": [
-        {
-          "host": "lan.wwworkremote.com",
-          "status": "active"
-        }
-      ],
-      "routes": [
-        {
-          "path": "/",
-          "target": "127.0.0.1:31000",
-          "host": "wwworkremote.localhost · wwwr.localhost · lan.wwworkremote.com",
-          "note": "Project-owned Rails / Puma route"
-        }
-      ],
-      "lan_href": "https://lan.wwworkremote.com"
     },
     {
       "id": "hister",
@@ -426,20 +356,11 @@
       "process": "bus-coordinator-ctl",
       "port": "local IPC · no TCP",
       "manager": "com.zdots.bus-coordinator · launchd",
-      "href": "https://my.localhost/bus",
+      "href": null,
       "service_key": "bus-coordinator",
       "description": "Optional AI responder. Durable bus CLI and history work when this process is stopped.",
-      "hosts": [
-        "my.localhost/bus"
-      ],
-      "routes": [
-        {
-          "host": "my.localhost",
-          "path": "/bus",
-          "target": "Context Engine :7010 → local IPC",
-          "note": "Browser route through the Context Engine; coordinator has no TCP port"
-        }
-      ]
+      "hosts": null,
+      "routes": []
     },
     {
       "id": "llama",
@@ -561,7 +482,7 @@
       "href": null,
       "service_key": "otel-collector",
       "health_key": "otel_collector",
-      "description": "Receives local telemetry and forwards it to OpenObserve.",
+      "description": "Receives local telemetry, forwards traces to bare-metal Jaeger v2, and rotates local JSONL logs/metrics.",
       "routes": [
         {
           "path": "OTLP gRPC",
@@ -576,66 +497,16 @@
       ]
     },
     {
-      "id": "o2",
-      "label": "OpenObserve",
-      "kind": "telemetry",
-      "area": "Observability",
-      "x": 72,
-      "y": 94,
-      "owner": "zdots",
-      "process": "OpenObserve",
-      "port": "5080",
-      "manager": "com.zdots.openobserve · launchd",
-      "href": "https://o2.localhost",
-      "service_key": "openobserve",
-      "health_key": "openobserve",
-      "description": "Local logs, metrics, and trace search.",
-      "hosts": [
-        "o2.localhost",
-        "observability.lan.phalanxduel.com"
-      ],
-      "lan_hosts": [
-        {
-          "host": "observability.lan.phalanxduel.com",
-          "status": "active"
-        }
-      ],
-      "lan_alias_candidates": [
-        "o2.lan.just3ws.com"
-      ],
-      "routes": [
-        {
-          "path": "/",
-          "target": "127.0.0.1:5080",
-          "host": "o2.localhost",
-          "note": "OpenObserve UI / API"
-        },
-        {
-          "path": "/",
-          "target": "127.0.0.1:5080",
-          "host": "observability.lan.phalanxduel.com",
-          "note": "Project-owned observability gateway default route"
-        },
-        {
-          "path": "/rum/",
-          "target": "127.0.0.1:5080",
-          "host": "o2.localhost",
-          "note": "RUM intake"
-        }
-      ],
-      "lan_href": "https://observability.lan.phalanxduel.com"
-    },
-    {
       "id": "jaeger",
-      "label": "Jaeger",
+      "label": "Jaeger v2",
       "kind": "telemetry",
       "area": "Observability",
-      "x": 91,
+      "x": 82,
       "y": 94,
       "owner": "zdots",
-      "process": "Jaeger",
+      "process": "jaeger",
       "port": "16686",
-      "manager": "Homebrew service",
+      "manager": "com.zdots.jaeger · launchd",
       "href": "https://jaeger.localhost",
       "service_key": "jaeger",
       "health_key": "jaeger",
@@ -766,11 +637,6 @@
     },
     {
       "from": "nginx",
-      "to": "context",
-      "label": "host route"
-    },
-    {
-      "from": "nginx",
       "to": "media",
       "label": "host route"
     },
@@ -778,11 +644,6 @@
       "from": "nginx",
       "to": "portfolio",
       "label": "static host route"
-    },
-    {
-      "from": "nginx",
-      "to": "wwworkremote",
-      "label": "localhost route"
     },
     {
       "from": "nginx",
@@ -800,26 +661,6 @@
       "label": "telemetry"
     },
     {
-      "from": "context",
-      "to": "postgres",
-      "label": "Knowledge Layer data"
-    },
-    {
-      "from": "context",
-      "to": "llama",
-      "label": "local inference"
-    },
-    {
-      "from": "context",
-      "to": "embed",
-      "label": "retrieval"
-    },
-    {
-      "from": "context",
-      "to": "otel",
-      "label": "telemetry"
-    },
-    {
       "from": "media",
       "to": "llama",
       "label": "local enrichment"
@@ -831,23 +672,13 @@
     },
     {
       "from": "otel",
-      "to": "o2",
-      "label": "OTLP export"
-    },
-    {
-      "from": "otel",
       "to": "jaeger",
-      "label": "trace inspection"
+      "label": "OTLP gRPC trace export"
     },
     {
       "from": "zdots",
       "to": "worker",
       "label": "queued work"
-    },
-    {
-      "from": "context",
-      "to": "bus",
-      "label": "message bus console"
     },
     {
       "from": "bus",
@@ -868,11 +699,6 @@
       "from": "nginx",
       "to": "embed",
       "label": "embed.localhost → :11501"
-    },
-    {
-      "from": "nginx",
-      "to": "o2",
-      "label": "o2.localhost + observability LAN route"
     },
     {
       "from": "nginx",
@@ -906,14 +732,6 @@
       "lan_pattern": "*.lan.phalanxduel.com",
       "status": "project-owned",
       "notes": "Project-owned explicit game, play, admin, and observability hosts. The LAN family is not folded into lan.just3ws.com."
-    },
-    {
-      "id": "wwworkremote",
-      "owner": "WWWorkRemote",
-      "local_pattern": "wwworkremote.localhost · wwwr.localhost",
-      "lan_pattern": "*.lan.wwworkremote.com",
-      "status": "project-owned",
-      "notes": "Project-owned current localhost aliases and explicit lan.wwworkremote.com route. Keep this family unchanged."
     }
   ]
 }

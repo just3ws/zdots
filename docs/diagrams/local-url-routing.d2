@@ -1,0 +1,95 @@
+direction: right
+
+title: "zdots Local TLS Reverse Proxy & Active URL Routing" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+clients: "Clients & DNS" {
+  style.fill: "#f7efe1"
+  style.stroke: "#b45309"
+  style.border-radius: 8
+  loopback: "Localhost Browser & CLI\n*.localhost (RFC 6761 -> 127.0.0.1)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Zero /etc/hosts editing needed for *.localhost"
+  }
+  lan: "LAN Devices (Read-Only)\nlan.just3ws.com" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "LAN read-only mirror for status/map surfaces"
+  }
+}
+
+proxy: "Edge TLS Proxy" {
+  style.fill: "#172033"
+  style.stroke: "#172033"
+  style.border-radius: 8
+  style.font-color: "#fffdf8"
+  nginx: "nginx (80 -> 443)\nmkcert Local CA" {
+    style.fill: "#27344d"
+    style.stroke: "#0f766e"
+    style.font-color: "#fffdf8"
+    style.bold: true
+    tooltip: "Configured in /opt/homebrew/etc/nginx/servers/*.conf"
+  }
+}
+
+platform_upstreams: "Platform Upstreams" {
+  style.fill: "#e6f4f1"
+  style.stroke: "#0f766e"
+  style.border-radius: 8
+  statusd: "zdots.localhost\n-> 127.0.0.1:11600 (zdots-statusd)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Health beacon and live System Atlas (/map, /map.json)"
+  }
+  jaeger: "jaeger.localhost\n-> 127.0.0.1:16686 (Jaeger v2)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Bare-metal Jaeger v2 distributed trace UI"
+  }
+  llama: "llama.localhost\n-> 127.0.0.1:11500 (llama-server)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Local LLM OpenAI-compatible API"
+  }
+  embed: "embed.localhost\n-> 127.0.0.1:11501 (llama-embed)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Local embedding API"
+  }
+  gemstash: "gemstash.localhost\n-> 127.0.0.1:9292 (Gemstash)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Local RubyGems caching proxy"
+  }
+}
+
+app_upstreams: "Downstream App Upstreams" {
+  style.fill: "#f8fafc"
+  style.stroke: "#2775a6"
+  style.border-radius: 8
+  j3w: "www.just3ws.localhost\n-> Static Site / Preview" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Local mirror of just3ws.github.io"
+  }
+  mp: "media-pipeline.localhost\n-> Rails Cockpit & Panoramic Atlas" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Local media-pipeline web UI and /panoramic/atlas"
+  }
+}
+
+clients.loopback -> proxy.nginx: "HTTPS 443"
+clients.lan -> proxy.nginx: "HTTPS 443 (RO)"
+proxy.nginx -> platform_upstreams.statusd
+proxy.nginx -> platform_upstreams.jaeger
+proxy.nginx -> platform_upstreams.llama
+proxy.nginx -> platform_upstreams.embed
+proxy.nginx -> platform_upstreams.gemstash
+proxy.nginx -> app_upstreams.j3w
+proxy.nginx -> app_upstreams.mp

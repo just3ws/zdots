@@ -1,0 +1,105 @@
+direction: right
+
+title: "zdots Local AI Surface, Hygiene Pipeline & Knowledge Layer" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+agents: "Operator & Agent Surfaces" {
+  style.fill: "#f7efe1"
+  style.stroke: "#b45309"
+  style.border-radius: 8
+  zomp: "zomp (Oh-My-Pi)\n--offline (Work) | --hybrid (Home)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    style.bold: true
+    tooltip: "Primary multi-role AI coding surface unifying local and frontier lanes"
+  }
+  cli: "ai-query / zdots-ask / zaider\nScripted & Interactive Local Tools" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Local-only CLI inference and editing surfaces"
+  }
+  mcp: "MCP Servers\nllama-mcp | ctx-mcp" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Model Context Protocol bridges for external coding agents"
+  }
+}
+
+hygiene: "Message Hygiene Pipeline" {
+  style.fill: "#fee2e2"
+  style.stroke: "#c7374f"
+  style.border-radius: 8
+  normalize: "1. Normalize\nCanonicalize paths & whitespace" {
+    style.fill: "#ffffff"
+    style.stroke: "#c7374f"
+    tooltip: "First stage of Message Hygiene Pipeline (order is invariant)"
+  }
+  phi: "2. PHI Scrubber\netc/phi-patterns.yaml + Work Overlay" {
+    style.fill: "#ffffff"
+    style.stroke: "#c7374f"
+    style.bold: true
+    tooltip: "Redacts PHI, secrets, and tenant identifiers before storage or inference"
+  }
+  normalize -> phi: "Normalized Text"
+}
+
+inference: "Inference & Routing Layer" {
+  style.fill: "#e6f4f1"
+  style.stroke: "#0f766e"
+  style.border-radius: 8
+  llama: "llama-server (:11500)\nQwen3-8B (Apple Metal · $0)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Default loopback inference engine; zero cloud egress"
+  }
+  embed: "llama-embed (:11501)\nnomic-embed-text-v2-moe" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Local embedding engine for semantic recall"
+  }
+  gw: "omp-gateway-ctl (:11509/:11510)\nHome Frontier Rollover (Blocked in Work)" {
+    style.fill: "#fffdf8"
+    style.stroke: "#525866"
+    style.stroke-dash: 4
+    tooltip: "Loopback multi-account broker with 429 rollover; hard-blocked when ZDOTS_CONTEXT=work"
+  }
+  whisper: "ztranscribe / whisper-ctl\nApple Metal Whisper STT" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Local speech-to-text feeding media ingest and transcripts"
+  }
+}
+
+knowledge: "Knowledge Layer (Virtuous Loop)" {
+  style.fill: "#f8fafc"
+  style.stroke: "#2775a6"
+  style.border-radius: 8
+  ctx: "zdots-ctx\nhydrate | query --semantic | concept" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    style.bold: true
+    tooltip: "CLI and library interface to the Knowledge Layer"
+  }
+  db: "PostgreSQL my (pgvector)\nSession Residue -> Lessons -> Methodologies" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Persistent vector + relational store for curated platform knowledge"
+  }
+  ctx -> db: "zdots_rw / zdots_ro"
+}
+
+agents.zomp -> inference.llama: "smol / local"
+agents.zomp -> inference.gw: "Home hybrid only" {
+  style.stroke-dash: 4
+}
+agents.cli -> hygiene.normalize: "Inputs"
+agents.mcp -> knowledge.ctx: "ctx-mcp"
+agents.mcp -> inference.llama: "llama-mcp"
+hygiene.phi -> inference.llama: "Scrubbed Prompt"
+hygiene.phi -> knowledge.ctx: "Scrubbed Residue"
+knowledge.ctx -> inference.embed: "Vectorize"
+inference.whisper -> hygiene.normalize: "Transcripts"

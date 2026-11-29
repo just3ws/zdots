@@ -182,7 +182,6 @@ func Run(args []string) int {
 		task{"doctor.logs", func() *sectionResult { return checkLogs(cfg) }},
 		task{"doctor.runtime", func() *sectionResult { return checkRuntime(cfg) }},
 		task{"doctor.peer", func() *sectionResult { return checkPeer(cfg) }},
-		task{"doctor.work_boundary", func() *sectionResult { return &sectionResult{title: "Work-data boundary"} }},
 		task{"doctor.git_hooks", func() *sectionResult { return checkGitHooks(cfg) }},
 		task{"doctor.local_contracts", func() *sectionResult { return checkLocalContracts(cfg) }},
 	)
@@ -528,14 +527,14 @@ func checkXDG(cfg envConfig) *sectionResult {
 			sock, _ := runCmdOut(2*time.Second, "colima-status", "socket")
 			s.passLine(fmt.Sprintf("Colima  healthy (%s)", strings.TrimSpace(sock)))
 		} else {
-			sock, _ := runCmdOut(2*time.Second, "colima-status", "socket")
+			sock, sockRC := runCmdOut(2*time.Second, "colima-status", "socket")
 			sock = strings.TrimSpace(sock)
-			if sock != "" {
+			if sockRC == 0 && sock != "" {
 				s.warnLine(fmt.Sprintf("Colima  socket present but not healthy (%s)", sock))
+				s.fix("zsvc start colima")
 			} else {
-				s.warnLine("Colima  not running")
+				s.passLine("Colima  not running (on-demand only — observability is native)")
 			}
-			s.fix("zsvc start colima")
 		}
 	} else {
 		s.warnLine("Colima  colima-status not found — cannot verify")

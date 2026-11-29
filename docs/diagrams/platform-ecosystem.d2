@@ -1,0 +1,98 @@
+direction: right
+
+title: "Panoramic View Labs (PVL) & the zdots Root Platform" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+method: "The Technique" {
+  style.fill: "#f7efe1"
+  style.stroke: "#b45309"
+  style.border-radius: 8
+  pv: "Panoramic View\n4D System Cartography Method" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "System-cartography investigation method across code, runtime, topology, and proofs"
+  }
+}
+
+platform: "Core Platform (3 Repos · Astronomicon 0893026.M3)" {
+  style.fill: "#e6f4f1"
+  style.stroke: "#0f766e"
+  style.border-radius: 8
+  pavel: "Pavel\nPVL Specialist Agent" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Panoramic View specialist agent operating on zdots"
+  }
+  zdots: "zdots (~/.config/zsh)\n• Observable Zsh Control Plane\n• Go zdots-core + Knowledge Layer\n• Native OTel -> Jaeger v2 + Local AI" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    style.bold: true
+    tooltip: "Root local-system platform and service orchestrator"
+  }
+  adots: "adots (~/.homegit -> $HOME)\n• Dotfiles, git/ssh, tmux, ghostty\n• Deployment profiles & surfaces.conf" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Bare-repo home dotfiles and ADR-0004 surface manifests"
+  }
+  vdots: "vdots (~/.config/nvim)\n• Neovim IDE + Kanagawa Wave/Lotus\n• LSP, Treesitter, Snacks, Mason" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Modular Neovim configuration synced to platform Astronomicon epoch"
+  }
+  pavel -> zdots: "Runs On"
+  zdots -> adots: "Profile & Surface Manifests"
+  zdots -> vdots: "Theme & Tooling Seams"
+}
+
+vault: "Optional Decoupled Private Vault (ADR-0004)" {
+  style.fill: "#f4f0e8"
+  style.stroke: "#525866"
+  style.stroke-dash: 4
+  style.border-radius: 8
+  my: "my (~/my · my.structure.v1)\nOpt-in via ZDOTS_VAULT_ROOT\nStrict PHI & Publication Gate" {
+    style.fill: "#fffdf8"
+    style.stroke: "#525866"
+    style.stroke-dash: 4
+    tooltip: "Decoupled private knowledge vault; never a required core dependency"
+  }
+}
+
+terrains: "Downstream Systems & Proof Terrains" {
+  style.fill: "#f8fafc"
+  style.stroke: "#2775a6"
+  style.border-radius: 8
+  ztranscribe: "ztranscribe\nLocal Whisper Metal GPU + Diarization\nztranscribe.doctor.v1 Health Seam" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Standalone speech-to-text and diarization engine delegated from zdots"
+  }
+  mp: "media-pipeline\n11-Checkpoint BPMN Tracer\nYouTube Publishing & Panoramic Atlas" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Rails media enrichment, transcription orchestration, and guarded YouTube publishing"
+  }
+  pd: "phalanxduel (game + site)\nVerified Engine FSM, Z3 Proofs\nGroma C4 & Typst Monograph" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Deterministic card-combat engine with formal proofs and living architecture docs"
+  }
+  j3w: "just3ws.github.io\nPublic Archive, Resume & Datalake\nD2 SVGs + Native Dialog Viewer" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Canonical public site and UGtastic video archive"
+  }
+}
+
+method.pv -> platform.pavel: "Applied By"
+platform.zdots -> vault.my: "Sanitized Seam Only" {
+  style.stroke-dash: 4
+}
+platform.zdots -> terrains.ztranscribe: "whisper-ctl / ai-query"
+platform.zdots -> terrains.mp: "zdots.surface.v1"
+platform.zdots -> terrains.pd: "Docs-as-Code + Hooks"
+platform.zdots -> terrains.j3w: "Telemetry + Archive Seams"
+terrains.mp -> terrains.ztranscribe: "doctor + STT"

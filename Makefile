@@ -43,11 +43,11 @@ typecheck:
 flag-audit:
 	bats $(ZDOTDIR)/tests/flag_audit.bats
 
-# Machine-validate all Mermaid diagrams in the repo via mmdc.
-# Skips gracefully if mmdc is absent (CI without Chrome will not hard-fail).
+# Machine-validate all Mermaid and D2/Graphviz diagrams in the repo.
+# Skips gracefully if mmdc or d2 is absent (CI without Chrome/d2 will not hard-fail).
 # Do NOT wire into `check` — that is an operator coordination decision (AGENTS.md §5).
 docs-diagrams:
-	bats $(ZDOTDIR)/tests/mermaid_diagrams.bats
+	bats $(ZDOTDIR)/tests/d2_diagrams.bats $(ZDOTDIR)/tests/mermaid_diagrams.bats
 
 # Unified coverage report (Ruby via SimpleCov, Shell via kcov)
 coverage:

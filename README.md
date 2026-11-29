@@ -14,19 +14,18 @@ links:
 # Zdots: The Deepened Shell Platform
 
 ```bash
-# Path A — Pre-Configured Work Computer (Safe AI Agent Integration):
+# Cold Start (Fresh macOS Machine):
+git clone https://github.com/just3ws/zdots.git ~/.config/zsh && ~/.config/zsh/bin/bootstrap
+
+# Selective / Pre-Configured Host:
 git clone https://github.com/just3ws/zdots.git ~/.config/zsh
 cp ~/.config/zsh/.zdots.local.example ~/.config/zsh/.zdots.local
-# Set ZDOTS_CONTEXT=work (and ZDOTS_POSTGRES_VERSION=17 if applicable) in ~/.config/zsh/.zdots.local,
-# then hand off to your AI agent with docs/work-migration-playbook.md
-
-# Path B — Fresh Personal Machine Cold Start:
-git clone https://github.com/just3ws/zdots.git ~/.config/zsh && ~/.config/zsh/bin/bootstrap
+# Edit ~/.config/zsh/.zdots.local to tune local overrides before running bin/bootstrap
 ```
 
-> **Integrating into an existing work computer with AI agents?** Follow the **[Work Machine Migration & AI Agent Onboarding Playbook](docs/work-migration-playbook.md)** (and [Work & Personal Setup Contract](docs/work-profile.md)). It enforces audit-before-action setup log ingestion, a Reconciliation Matrix approval gate, non-destructive `adots` selective restore (protecting corporate `~/.ssh`, 1Password, and `mise` runtimes), PostgreSQL 17 dynamic binding, PHI-safe local AI posture (`ZDOTS_CONTEXT=work`), and zero personal vault leakage (`adots-my prepare --apply`). For a clean-slate machine, see [SETUP.md](SETUP.md) and the [Fresh Machine Bootstrap Playbook](docs/bootstrap-playbook.md).
+> Local AI · Privacy-first · Native OTel → Jaeger v2 · Build-time D2 diagrams · Bats + Go test suites · Single-command restore
 
-> Local AI · PHI-safe · OTel-instrumented · local model capability probe · Bats suite · single-command restore
+For detailed machine setup and selective installation options, see [SETUP.md](SETUP.md) and the [Bootstrap Playbook](docs/bootstrap-playbook.md).
 
 ---
 
@@ -42,7 +41,7 @@ Zdots is built on a "Deepened" architectural philosophy: a small number of seman
 |---|---|---|
 | **Local AI Runtime** | Local inference via **llama.cpp** and transcription via **whisper.cpp**. | `llama-ctl`, `whisper-ctl` |
 | **Shell Brain** | Structured PostgreSQL storage for methodologies and lessons. | `zdots-ctx`, `ctx-mcp` |
-| **System Observability** | Shell-command telemetry flows through OTel; suppression and redaction rules apply. | `conf.d/56-cmd-analytics.zsh`, `bin/otel-collector`, `bin/openobserve-ctl` |
+| **System Observability** | Shell-command telemetry flows through OTel to bare-metal Jaeger v2 and rotated local JSONL files; suppression and redaction rules apply. | `conf.d/56-cmd-analytics.zsh`, `bin/otel-collector`, `bin/jaeger-ctl` |
 | **Declarative Lifecycle** | Shared lifecycle primitives support service management; deeper orchestration is tracked in the Backlog. | `lib/lifecycle.bash`, Z-045, Z-047 |
 | **Sentient Workbench** | Task-driven orchestration, trace propagation, and UX awareness. | `ztask`, `gemini-invoke` |
 | **Semantic Config** | Centralized Registry resolves derived endpoints from YAML. | `lib/metadata.bash` |
@@ -86,10 +85,15 @@ mp panoramic calibrate media-publication --flow media-publication.v1 --class ope
 
 ## 4. Architecture Diagrams
 
-For the interactive cross-project LAN map, port inventory, and live service
-signals, see the [System Atlas](docs/system-atlas.md). It links the zdots,
-Context Engine Panoramic View, media-pipeline, and observability consoles while
-keeping route health separate from documented topology.
+- **Applies to version:** `0893026.M3`
+- **Last verified:** `2026-11-28`
+- **Reconfirm by:** `2027-02-26`
+
+Build-time D2/Graphviz SVGs (compiled with `zdots-diagrams build` and drift-checked via `zdots-diagrams check`) are indexed in [docs/diagrams/README.md](docs/diagrams/README.md). For the interactive cross-project LAN map, port inventory, and live service signals, see the [System Atlas](docs/system-atlas.md).
+
+![Panoramic View Labs and zdots Root Platform](docs/diagrams/svg/platform-ecosystem.svg)
+
+![zdots Platform Service Plane and Native Observability](docs/diagrams/svg/service-plane-and-observability.svg)
 
 ### System Overview
 The Zdots platform operates as a "Sidecar Control Plane" on the host. All services run natively — no Docker or Colima dependency in the observability path (Z-134).
@@ -105,10 +109,10 @@ architecture-beta
     service embed(logos:meta)[llama cpp embedding profile] in host
     service cache(logos:redis)[Redis] in host
 
-    service o2(logos:opentelemetry)[OpenObserve] in host
+    service jaeger(logos:opentelemetry)[Jaeger v2] in host
 
     zsh:R -- L:collector
-    collector:B -- T:o2
+    collector:B -- T:jaeger
     zsh:B -- T:brain
     zsh:L -- R:ai
     brain:R -- L:ai
@@ -123,30 +127,30 @@ Data is captured synchronously by the shell and asynchronously exported/persiste
 sequenceDiagram
     participant Shell as Zsh Shell
     participant Collector as OTel Collector (Host)
-    participant O2 as OpenObserve (Host, native)
+    participant Jaeger as Jaeger v2 (Host, native)
     participant Disk as Local Storage
 
     Note over Shell: Command Executed
     Shell->>Collector: OTLP Trace Span (HTTP:4318)
     
     par Parallel Export
-        Collector->>Disk: Write to collector-traces.json
-        Collector->>O2: Forward via OTLP HTTP (:5080/api/default)
+        Collector->>Disk: Write rotated traces/logs/metrics JSONL
+        Collector->>Jaeger: Forward traces via OTLP gRPC (:14317)
     end
 
-    Note over O2: Data Indexed
-    O2->>O2: Correlate Logs + Traces
+    Note over Jaeger: Traces Indexed
+    Jaeger->>Jaeger: Serve Trace UI (:16686)
 ```
 
 ### Shared Service Lifecycle
-Shared lifecycle helpers (`lib/lifecycle.bash`) provide common primitives. Colima Docker/Compose integration and further orchestrator simplification remain open in Z-045 and Z-047.
+Shared lifecycle helpers (`lib/lifecycle.bash`) provide common primitives alongside `libexec/zdots-core`.
 
 ```mermaid
 graph LR
     subgraph ControlPlane ["zdots-ctl (Orchestrator)"]
         A[llama-ctl]
         B[otel-collector]
-        C[openobserve-ctl]
+        C[jaeger-ctl]
     end
 
     subgraph LifecycleEngine ["lib/svc-launchd.bash"]
@@ -191,7 +195,8 @@ All components are standalone executables in `bin/`. Full tool reference: [docs/
 | `whisper-ctl` | Local transcription engine and model management |
 | `ai-query` | Guarded LLM inference with PHI scrubbing |
 | `otel-collector` | Bare-metal OTel collector and tracing pipeline |
-| `openobserve-ctl` | Native OpenObserve backend (logs/metrics/traces, `zsvc o2`) |
+| `jaeger-ctl` | Native Jaeger v2 trace storage & UI (`zsvc jaeger`; replaces retired OpenObserve) |
+| `zdots-diagrams` | Build-time D2/Graphviz SVG compiler and drift checker (`build` / `check`) |
 | `secret-scan` | High-confidence credential leak detection |
 | `zdots-issue` | Agent help desk: file a bug, question, or capability request |
 
@@ -319,18 +324,18 @@ make bootstrap          # Full platform installation & model hydration
 zdots-ctl status        # Confirm entire stack is green
 ```
 
-*   [docs/work-migration-playbook.md](docs/work-migration-playbook.md) — **Work Machine Migration & AI Agent Onboarding Playbook (Canonical safe integration into existing work systems)**.
+*   [docs/diagrams/README.md](docs/diagrams/README.md) — **Build-Time D2 Architecture Diagrams** (`zdots-diagrams build` / `check`).
+*   [docs/system-atlas.md](docs/system-atlas.md) — **System Atlas** — interactive topology map and live service signals.
 *   [docs/bootstrap-playbook.md](docs/bootstrap-playbook.md) — **Fresh Machine Bootstrap & AI Agent Orchestration Playbook**.
-*   [docs/work-profile.md](docs/work-profile.md) — **Work and personal setup, four-repository split, and PHI isolation boundaries**.
-*   [docs/lifecycle.md](docs/lifecycle.md) — **Project lifecycle, setup, and tutorial (NEW)**.
+*   [docs/lifecycle.md](docs/lifecycle.md) — **Project lifecycle, setup, and tutorial**.
 *   [docs/TUTORIAL_ZDOTS_ONBOARDING.md](docs/TUTORIAL_ZDOTS_ONBOARDING.md) — End-to-end onboarding, capability map, and core workflows.
-*   [docs/TUTORIAL_GITHUB_SSH_KEYS.md](docs/TUTORIAL_GITHUB_SSH_KEYS.md) — Explicit GitHub SSH setup and rotation for home/work accounts.
+*   [docs/TUTORIAL_GITHUB_SSH_KEYS.md](docs/TUTORIAL_GITHUB_SSH_KEYS.md) — Explicit GitHub SSH setup and rotation across accounts.
 *   [docs/architecture.md](docs/architecture.md) — The DI pattern and loading sequence.
 *   [docs/platform-service-plane.md](docs/platform-service-plane.md) — Service lifecycles, E2E coverage, and stability isolation.
-*   [docs/architecture-diagram-audit-plan.md](docs/architecture-diagram-audit-plan.md) — Mermaid diagram audit plan for reasoning about the repo from many perspectives.
+*   [docs/architecture-diagram-audit-plan.md](docs/architecture-diagram-audit-plan.md) — Diagram audit plan for reasoning about the repo from many perspectives.
 *   [docs/repository-evolution.md](docs/repository-evolution.md) — Git-derived timelines, histograms, velocity charts, and branch-flow diagrams.
 *   [docs/local-ai.md](docs/local-ai.md) — Local AI routing layer: architecture, prompts, capability map, quiz.
 *   [docs/tooling.md](docs/tooling.md) — Key tools reference: what to reach for and why (organized by workflow).
-*   [SETUP.md](SETUP.md) — Clone-to-running on a fresh machine, PHI checklist, work machine setup.
+*   [SETUP.md](SETUP.md) — Clone-to-running on a fresh machine, privacy checklist, and selective host setup.
 *   [docs/testing.md](docs/testing.md) — How we ensure the build is always green.
 *   [AGENTS.md](AGENTS.md) — Orientation for all agents, including RTK rules.

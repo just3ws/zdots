@@ -9,96 +9,39 @@ canonical: true
 
 Zdots is a modular, high-performance Zsh configuration ("Observable Control Plane").
 
-<!-- CURRENT FOCUS — 2026-11-01 UTC
-     Exact task status: Git + Backlog. Session details and archive provenance:
-     ~/.config/adots/handoffs/2026-10-31.md (local-only). Update before close.
+<!-- CURRENT FOCUS — 2026-11-28 UTC
+     Exact task status: Git + Backlog. Session details:
+     ~/.config/adots/handoffs/2026-11-28-3.md (local-only). Update before close.
 
-  System map: docs/platform-map.md. Canonical identity maps are corrected and
-  pushed in zdots, adots, my, vdots, and the public portfolio. Retired provider
-  state is archived on /Volumes/Dock_1TB with provenance. Historical co-author
-  attribution rewrite is deferred per operator; do not rewrite Git history now.
+  Platform baseline: Astronomicon epoch 0893026.M3 is stamped across the
+  versioned surfaces (zdots, adots, vdots, ztranscribe, media-pipeline,
+  just3ws.github.io). ADR-0004 decoupled `my` as an optional private vault
+  (`my.structure.v1`), and ADR-0005 consolidated core binaries under
+  `libexec/zdots-core` with the `zdots.surface.v1` contract.
 
-  Astronomicon epoch 0873026.M3 is stamped across seven versioned surfaces:
-  zdots, adots, my, vdots, ztranscribe, media-pipeline, and just3ws.github.io. `my` also
-  retains its `my.structure.v1` contract and separate per-environment content.
-  SwiftBar consumes the zdots beacon; just3ws host aliases share one site repo.
-  Runtime baseline and project-specific exceptions are in docs/platform-map.md.
+  Observability & lifecycle: Bare-metal Jaeger v2 (`jaeger-ctl`, `zsvc jaeger`,
+  `:16686`, OTLP gRPC `:14317`) is the active tracing backend alongside rotated
+  local JSONL telemetry. OpenObserve (`o2`, `openobserve-ctl`) is retired and
+  deprecated. `zdots-ctl up/down`, `zsvc health`, `etc/system-topology.json`,
+  and docs now target Jaeger v2. Colima is on-demand only and treated as pass
+  when stopped in both `zdots-ctl check` and `zdots-doctor`.
 
-  Identity follow-up: portfolio alias and obsolete employer-policy cleanup are
-  pushed at a5504d1a; Phalanx game alias map is pushed at 24ca26fb. Portfolio
-  deployment passed. Phalanx tests, security checks, and build passed, but
-  production release creation failed at the Fly.io provider gate; no retry was
-  attempted. Its staged changes remain preserved. The UGLST GeoSrv
-  mdh@just3ws.com alias remains unconfirmed; do not map it without operator
-  confirmation. Do not alter time-bounded historical career records as part of
-  the identity cleanup.
+  Docs-as-code & diagrams: Synthesized the converged downstream standard from
+  phalanxduel, just3ws.github.io, and media-pipeline (`d2 --layout=elk
+  --theme=0 --dark-theme=200 --pad=24`, Graphviz DOT, Typst, Pandoc, Z3, Marp).
+  `Brewfile.common` declares `d2`, `typst`, `marp-cli`, and `z3`; `capabilities
+  --json` probes `docs_as_code`; `bin/zdots-diagrams` compiles and drift-checks
+  `docs/diagrams/*.d2` -> `docs/diagrams/svg/*.svg` (`tests/d2_diagrams.bats`).
 
-  Preserved branch candidates need operator disposition: portfolio
-  `consultancy` is 35 commits ahead / 1,348 behind `origin/master` (45 changed
-  files, latest commit May 5); Phalanx `feat/distributed-ledger` has 10 unique
-  commits, is 1,404 behind `origin/main`, and has three staged license edits.
-  Phalanx `godot/v2-client-parity` is six commits ahead of its remote. Do not
-  delete or publish these without review.
+  Recent platform milestones: host-aware safe-mode `upgrade` defaults
+  (`c444066a`), Platform Constitution & local contract checks in `zdots-doctor`,
+  Kanagawa Wave/Lotus dynamic appearance, Ruby 4.0.10, and local model
+  architecture docs (`docs/local-model-architecture.md`).
 
-  The retired experiment has no current-tree references; Git history and its
-  checksummed local archive remain provenance. No force-pushes were made.
-
-  Current CI evidence (2026-11-01 UTC): Check and Secret Scan for a55cdb1c
-  passed (41267572563, 41267572544), as did both runs for 9f2549da
-  (41268639876, 41268639863). The full Check took over 15 minutes installing
-  the workstation Brewfile before passing. Operator clarified GHA should be a
-  light sanity gate only. `.github/workflows/check.yml` now removes Brewfile,
-  Ruby, broad Bats, and full `bin/check` provisioning; it keeps shell syntax and
-  safe startup smoke checks plus standalone Go module tests. `actionlint`,
-  shell syntax, startup smoke, Go tests, and secret scan passed locally; this
-  revision is pushed as 8d5f3c31 and its Check (41270541992) and Secret Scan
-  (41270541990) passed. Z-349 and Z-355 are complete and their implementation
-  commits passed remote CI. Sentry was confirmed unused,
-  removed from Brewfile.common, and uninstalled; the usage report was refreshed.
-  Home Brewfile satisfies `brew bundle check`.
-  media-pipeline remains pushed at ec1dc67 with CI run 41254389048 passed; six
-  generated graphify-out files remain locally modified and untouched.
-
-  Phalanx game main still has a staged Claude/Codex/Gemini instruction cleanup;
-  preserve it. Active docs and code still reference Claude Code and the
-  Anthropic API. Treat client/config removal separately from the Anthropic
-  product provider; do not remove a runtime provider without a scoped review.
-  Phalanx distributed-ledger still has three staged license edits and 1,404
-  commits of divergence; portfolio consultancy remains 35 ahead / 1,348 behind.
-  Keep both and the six-commit Godot branch pending operator disposition.
-
-  The durable bus and manual CLI remain. Optional busdriver is parked. Existing
-  localhost routes are indexed in docs/local-url-routing.md; do not add hosts
-  without a clear workflow. nginx validation/reload requires operator sudo.
-
-  Starting Z-349 through ztask restored the active-task marker from archived
-  Z-348; ztask health now passes. The hydration also surfaced unrelated stale
-  guidance in the Knowledge Layer. Do not repeat/use that material; track a
-  separate context-curation review.
-
-  Video recording/editing are critical. Preserve media sources and maintain
-  about 45 GiB internal free space. Colima is installed for on-demand use only.
-  Live snapshot: 45 GiB free, at the 45 GiB reserve threshold; build additional
-  margin before a long recording/editing session. Required zdots services and
-  six core URLs healthy. Package caches total 2.53 GB,
-  OpenObserve 4.47 GB, backups 1.69 GB. No hygiene sweep was run. Google Drive
-  cache is File Provider-managed; only review Offline Files in Drive settings.
-  Do not delete DriveFS internals or canceled_uploads by directory name.
-
-  Z-356 remains blocked on sudo authentication: /etc/hosts still maps retired
-  grafana.local/lgtm.local; rollback copy is on Dock_1TB. Docs now state this
-  accurately. Wworkremote Ruby 4.0.9/Node 26.13 and advisory updates are
-  committed/pushed as 125f1762; stale cooldown-date and translated session-label
-  expectations were corrected, then all pre-commit and Brakeman hooks passed.
-  Six moderate npm advisories remain; available fixes require major upgrades.
-  GitHub Actions API returns 404 for that remote, so its CI state could not be
-  verified. Hallway Ruby 4.0.9 update is committed and pushed as e1260ab.
-
-  Keep local adots git/npm config edits and my's untracked databases/private
-  vault untouched. Recent cleanup commits: f8078deb (retire stale provider
-  guidance), d8e3d8a0 (close stale backlog and fix patch-export path),
-  0663c1fb (map recording and media workflow), 794fdd6 (remove retired home
-  instructions). Earlier milestones are in Git history and the handoff.
+  Open threads: Z-356 (/etc/hosts cleanup of retired grafana.local/lgtm.local,
+  blocked on sudo), Z-373 (curate Groma scan), Z-374 (upgrade Homebrew failure
+  masking). Disk space is tight (~17 GiB free vs 45 GiB reserve threshold).
+  Keep local adots ghostty tweaks and my's private vault untouched.
 -->
 
 
@@ -309,7 +252,8 @@ zdots-issue --type request "I need X to complete Y"
 | AI (llama.cpp) | `llama-ctl` | [docs/llama-cpp.md](docs/llama-cpp.md) |
 | Transcription | `whisper-ctl` | [README.md](README.md) |
 | OTel | `otel-collector` | [docs/otel-collector-guide.md](docs/otel-collector-guide.md) |
-| Observability | `openobserve-ctl` (`zsvc o2`) | [docs/openobserve.md](docs/openobserve.md) |
+| Observability | `jaeger-ctl` (`zsvc jaeger`; OpenObserve retired) | [docs/otel-collector-guide.md](docs/otel-collector-guide.md) |
+| Diagrams | `zdots-diagrams` (`build` / `check`) | [docs/diagrams/README.md](docs/diagrams/README.md) |
 | Orchestrator | `zdots-ctl` | [README.md](README.md) |
 
 ## 7. Database
@@ -319,7 +263,7 @@ zdots-issue --type request "I need X to complete Y"
 | Database | `my` (PostgreSQL) — do **not** use `zdots` (unrelated legacy schema) |
 | Schema owner | `zdots-brain` via Sequel migrations in `db/migrations/` |
 | Migration user | OS user (superuser) via `ZDOTS_MIGRATION_URL` |
-| App user | `zdots_rw` — write access via `zdots-ctx` / `context-engine` only |
+| App user | `zdots_rw` — write access via `zdots-ctx` only |
 | Read-only | `zdots_ro` — SELECT only, safe for ad-hoc queries |
 | App connection | `ZDOTS_DATABASE_URL=postgresql://zdots_rw@/my` |
 | Migration command | `zdots-ctx migrate` |

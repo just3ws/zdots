@@ -6,15 +6,15 @@ This repository uses the normalized **zdots platform AI stack**: **Oh-My-Pi (`om
 
 | Environment | Primary Interactive Agents | Local LLM (`llama.cpp` @ `127.0.0.1:11500/v1`) | Cloud / Frontier Routing |
 |---|---|---|---|
-| **Work (`ZDOTS_CONTEXT=work`)** | **Claude Code** + **Local LLM** (`zomp` local-only) | `zomp`, `zdots-ask`, `ai-query` (strictly loopback `--offline`) | Employer-sanctioned Claude Code or `zomp --work-gateway` (`$ZDOTS_WORK_AI_GATEWAY_URL`) only. Consumer cloud lanes (`--hybrid`, `--or`, `omp-gateway-ctl import-keychain`) are hard-blocked. |
-| **Home** | **Oh-My-Pi (`zomp --hybrid`)** + **Local LLM** | Handles OMP `smol` role (commit messages, titles, prewalk) at $0 / zero quota burn | Multi-account pool via `omp-gateway-ctl` (`127.0.0.1:11509` / `11510`) across Gemini CLI, Codex, Copilot, OpenRouter, and HF with automatic `429` rollover. |
+| **Offline / Restricted (`ZDOTS_CONTEXT=work`)** | **Local LLM** (`zomp --offline`) | `zomp`, `zdots-ask`, `ai-query` (strictly loopback `--offline`) | Strictly local unless a custom gateway (`$ZDOTS_WORK_AI_GATEWAY_URL`) is explicitly configured. Consumer cloud lanes (`--hybrid`, `--or`, `omp-gateway-ctl import-keychain`) are hard-blocked. |
+| **Standard / Hybrid** | **Oh-My-Pi (`zomp --hybrid`)** + **Local LLM** | Handles OMP `smol` role (commit messages, titles, prewalk) at $0 / zero quota burn | Multi-account pool via `omp-gateway-ctl` (`127.0.0.1:11509` / `11510`) across Gemini CLI, Codex, Copilot, OpenRouter, and HF with automatic `429` rollover. |
 
 ## 2. Per-Agent Integration Requirements
 
 Every agent operating in this repository must respect the same repo-local contracts (`AGENTS.md`, `backlog/`, `groma/`, `graphify-out/`, `.agents/skills/`) and global token/safety hooks:
 
 - **Oh-My-Pi (`omp` / `zomp`)**:
-  - Launch via `zomp` (strictly local, Work & Home), `zomp --hybrid` (Home multi-account), or `zomp --work-gateway` (Work corporate gateway).
+  - Launch via `zomp` (strictly local), `zomp --hybrid` (multi-account pool), or `zomp --work-gateway` (custom gateway).
   - Requires global `~/.omp/agent/extensions/rtk.ts` (auto-linked into `zomp` profiles) and reads `AGENTS.md` + `.agents/skills/`.
   - Can import prior sessions from Claude Code (`omp --from-claude`) or Codex (`omp --from-codex`).
 - **Claude Code (`claude`)**:

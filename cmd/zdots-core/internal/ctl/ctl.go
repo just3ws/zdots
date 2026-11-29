@@ -41,7 +41,7 @@ Diagnostics:
   status --json  Same as JSON
 
 Dependency order (up):
-  1. OpenObserve          (openobserve-ctl start)
+  1. Jaeger               (jaeger-ctl start)
   2. otel-collector       (otel-collector start)
   3. AI server            (llama-ctl start)
   4. Embed server         (llama-ctl start-embed)
@@ -65,11 +65,12 @@ type cfg struct {
 	zdotdir       string
 	binDir        string
 	xdgState      string
-	aiEndpoint    string
-	embedEndpoint string
-	otlpEndpoint  string
-	o2Endpoint    string
-	redisHost     string
+	aiEndpoint     string
+	embedEndpoint  string
+	otlpEndpoint   string
+	jaegerEndpoint string
+	o2Endpoint     string
+	redisHost      string
 	redisPort     string
 	waitTimeout   int
 }
@@ -94,11 +95,12 @@ func loadCfg() cfg {
 		zdotdir:       zdotdir,
 		binDir:        binDir,
 		xdgState:      env.Get("XDG_STATE_HOME", filepath.Join(home, ".local", "state")),
-		aiEndpoint:    env.AIEndpoint(),
-		embedEndpoint: env.EmbedEndpoint(),
-		otlpEndpoint:  env.OTLPEndpoint(),
-		o2Endpoint:    env.O2Endpoint(),
-		redisHost:     env.RedisHost(),
+		aiEndpoint:     env.AIEndpoint(),
+		embedEndpoint:  env.EmbedEndpoint(),
+		otlpEndpoint:   env.OTLPEndpoint(),
+		jaegerEndpoint: env.JaegerEndpoint(),
+		o2Endpoint:     env.O2Endpoint(),
+		redisHost:      env.RedisHost(),
 		redisPort:     env.RedisPort(),
 		waitTimeout:   waitTimeout,
 	}
@@ -230,21 +232,21 @@ func cmdUp(c cfg, tr *otel.Tracer, parent *otel.Span) int {
 	section("Bringing platform up")
 	appendTraceLog(c.xdgState, "platform_up", "start")
 
-	// 1. OpenObserve
-	if httpOK(c.o2Endpoint+"/healthz", 2*time.Second) {
-		ok("OpenObserve already up")
-	} else if svcRegistered(c, "com.zdots.openobserve") {
-		info("starting OpenObserve...")
-		if err := runBin(c, "openobserve-ctl", "start"); err != nil {
-			fmt.Fprintf(os.Stderr, "zdots-ctl: [err] openobserve-ctl start failed: %v\n", err)
+	// 1. Jaeger (active tracing backend; OpenObserve retired)
+	if httpOK(c.jaegerEndpoint+"/", 2*time.Second) {
+		ok("Jaeger already up")
+	} else if svcRegistered(c, "com.zdots.jaeger") {
+		info("starting Jaeger...")
+		if err := runBin(c, "jaeger-ctl", "start"); err != nil {
+			fmt.Fprintf(os.Stderr, "zdots-ctl: [err] jaeger-ctl start failed: %v\n", err)
 			return 1
 		}
-		if !waitFor("OpenObserve", c.o2Endpoint+"/healthz", 60) {
+		if !waitFor("Jaeger", c.jaegerEndpoint+"/", 60) {
 			return 1
 		}
-		ok("OpenObserve up")
+		ok("Jaeger up")
 	} else {
-		info("OpenObserve not registered — skipping (optional services tier)")
+		info("Jaeger not registered — skipping (optional services tier)")
 	}
 
 	// 2. otel-collector
@@ -325,8 +327,8 @@ func cmdDown(c cfg) int {
 	_ = runBinQuiet(c, "llama-ctl", "stop-embed")
 	info("stopping AI server...")
 	_ = runBinQuiet(c, "llama-ctl", "stop")
-	info("stopping OpenObserve...")
-	_ = runBinQuiet(c, "openobserve-ctl", "stop")
+	info("stopping Jaeger...")
+	_ = runBinQuiet(c, "jaeger-ctl", "stop")
 	ok("platform down")
 	appendTraceLog(c.xdgState, "platform_down", "complete")
 	return 0

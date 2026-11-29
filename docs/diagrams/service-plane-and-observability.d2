@@ -1,0 +1,119 @@
+direction: right
+
+title: "zdots Platform Service Plane & Native Observability" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+control: "Control Plane (libexec/zdots-core)" {
+  style.fill: "#f7efe1"
+  style.stroke: "#b45309"
+  style.border-radius: 8
+  zdots_ctl: "zdots-ctl\nup | down | status | check" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Ordered lifecycle orchestrator (Jaeger -> OTel -> llama -> embed -> worker)"
+  }
+  zsvc: "zsvc\nlist | start | stop | health | map" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Per-service control, diagnostics, and discovery card interface"
+  }
+  caps: "capabilities & zdots-doctor\nzdots.surface.v1 + Contracts" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Machine-readable health, storage budgets, and docs-as-code probe"
+  }
+}
+
+observability: "Native Observability Stack (Bare Metal)" {
+  style.fill: "#e6f4f1"
+  style.stroke: "#0f766e"
+  style.border-radius: 8
+  otel: "otel-collector\nOTLP HTTP :4318 / gRPC :4317" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    tooltip: "Receives shell, Go, Ruby, and agent spans/metrics/logs"
+  }
+  jaeger: "Jaeger v2 (jaeger-ctl)\nUI :16686 | OTLP gRPC :14317" {
+    style.fill: "#fffdf8"
+    style.stroke: "#0f766e"
+    style.bold: true
+    tooltip: "Active distributed trace backend (replaces retired OpenObserve)"
+  }
+  files: "Rotated Local Telemetry\ntraces.jsonl | logs.jsonl | metrics.jsonl" {
+    style.fill: "#fffdf8"
+    style.stroke: "#525866"
+    tooltip: "Local JSONL telemetry rotated by com.zdots.log-rotate"
+  }
+  otel -> jaeger: "Traces (gRPC)"
+  otel -> files: "Traces + Logs + Metrics"
+}
+
+ai_data: "Local AI & Data Services" {
+  style.fill: "#f8fafc"
+  style.stroke: "#2775a6"
+  style.border-radius: 8
+  llama: "llama-server (:11500)\nOpenAI Chat Completions" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Local Apple Metal LLM inference server"
+  }
+  embed: "llama-embed (:11501)\nOpenAI Embeddings" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Local vector embedding server for pgvector RAG"
+  }
+  pg: "PostgreSQL (my :5432)\npgvector + Knowledge Layer" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Schema owned by zdots-brain; accessed via zdots_rw / zdots_ro"
+  }
+  redis: "Redis (:6379)\nAnalytics Buffer" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Fast command_runs buffer drained into SQLite/Postgres"
+  }
+  worker: "zdots-worker\nAsync Job Queue Drain" {
+    style.fill: "#ffffff"
+    style.stroke: "#2775a6"
+    tooltip: "Processes ingest, distillation, and embedding jobs"
+  }
+  worker -> pg: "Jobs & Lessons"
+  worker -> llama: "Distill"
+  worker -> embed: "Embed"
+}
+
+edge: "Edge & On-Demand Runtime" {
+  style.fill: "#f4f0e8"
+  style.stroke: "#525866"
+  style.border-radius: 8
+  nginx: "nginx (80/443)\nmkcert TLS *.localhost" {
+    style.fill: "#fffdf8"
+    style.stroke: "#525866"
+    tooltip: "Loopback TLS reverse proxy for local service hostnames"
+  }
+  statusd: "zdots-statusd (:11600)\n/healthz | /map | /map.json" {
+    style.fill: "#fffdf8"
+    style.stroke: "#525866"
+    tooltip: "Live System Atlas and health beacon server"
+  }
+  colima: "Colima VM (On-Demand)\ncolima-status --json" {
+    style.fill: "#fffdf8"
+    style.stroke: "#525866"
+    style.stroke-dash: 4
+    tooltip: "Optional container runtime; stopped by default since observability is native"
+  }
+  nginx -> statusd: "zdots.localhost"
+}
+
+control.zdots_ctl -> observability.jaeger: "1. Start"
+control.zdots_ctl -> observability.otel: "2. Start"
+control.zdots_ctl -> ai_data.llama: "3. Start"
+control.zdots_ctl -> ai_data.embed: "4. Start"
+control.zdots_ctl -> ai_data.worker: "5. Start"
+edge.nginx -> observability.jaeger: "jaeger.localhost"
+edge.nginx -> ai_data.llama: "llama.localhost"
+edge.nginx -> ai_data.embed: "embed.localhost"

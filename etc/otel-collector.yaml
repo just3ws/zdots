@@ -238,7 +238,7 @@ service:
       exporters: [debug, file/logs]
     # Raw diagnostic taps — same receivers as the live trio, batch only (no phi), raw → file/diag.
     # The /diag suffix dodges the phi-compiler's name=="traces"/"logs" injection gates. Task 2
-    # also exempts these from the otherwise-unconditional redaction/phi. O2 path is untouched.
+    # also exempts these from the otherwise-unconditional redaction/phi. Jaeger trace path is untouched.
     traces/diag:
       receivers: [otlp]
       processors: [batch]

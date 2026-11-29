@@ -19,15 +19,11 @@ system's existing consoles:
 
 - `zdots.localhost` for the Observable Control Plane, manuals, docs, command
   help, and local diagnostics.
-- `my.localhost/panoramic` for Context Engine Panoramic View and runtime
-  observations; `/platform` shows service health.
 - `media-pipeline.lan.just3ws.com` for media intake, transcription, and
   publication operations.
-- `lan.wwworkremote.com` and `lan.phalanxduel.com` for the project-owned
-  WWWorkRemote and Phalanx Duel LAN routes.
-- `observability.lan.phalanxduel.com` for OpenObserve at `/` and Jaeger at
-  `/jaeger/`.
-- `o2.localhost` and `jaeger.localhost` for telemetry and trace inspection.
+- `lan.phalanxduel.com` for the project-owned Phalanx Duel LAN routes.
+- `observability.lan.phalanxduel.com` for Jaeger at `/jaeger/`.
+- `jaeger.localhost` for bare-metal Jaeger v2 trace inspection (`o2.localhost` / OpenObserve is retired).
 
 The topology catalog is [`etc/system-topology.json`](../etc/system-topology.json).
 It records ownership, links, hostnames, process, port, lifecycle manager, and
@@ -62,10 +58,8 @@ SAN are still required.
 Phalanx Duel retains its project-owned `*.phalanxduel.localhost` and
 `*.lan.phalanxduel.com` conventions. Its map entry includes game, play, admin,
 demo, telemetry, and RUM paths, plus the separate
-`observability.lan.phalanxduel.com` gateway shared by OpenObserve and Jaeger.
-WWWorkRemote retains its project-owned `.localhost` aliases and
-`lan.wwworkremote.com` route. Neither project is renamed into the shared
-`lan.just3ws.com` family.
+`observability.lan.phalanxduel.com` gateway serving Jaeger.
+The project is not renamed into the shared `lan.just3ws.com` family.
 
 Route metadata names nginx paths and loopback upstream ports, including
 static nginx-served pages and path-specific bridges. The graph then shows each
@@ -109,33 +103,27 @@ flowchart TB
     Browser -->|HTTPS request| Nginx
     Nginx -->|lan.just3ws.com: /map and /map.json only| Atlas[zdots-statusd :11600]
     Nginx -->|zdots.localhost| Zdots[zdots console]
-    Nginx -->|my.localhost| Context[Context Engine :7010]
     Nginx -->|media-pipeline.lan.just3ws.com| Media[media-pipeline :32000]
     Nginx -->|hister.localhost /search /api/*| Hister[Hister :4433]
-    Nginx -->|wwworkremote.localhost / lan.wwworkremote.com| WWR[WWWorkRemote :31000]
     Nginx -->|phalanxduel + play routes| Phalanx[Phalanx Duel :5173]
     Nginx -->|admin routes| PhalanxAdmin[Phalanx admin :3103]
     Nginx -->|observability.lan.phalanxduel.com /jaeger/| Jaeger
-    Nginx -->|observability.lan.phalanxduel.com /| O2
-    Nginx -->|llama.localhost| Llama
-    Nginx -->|embed.localhost| Embed
-    Nginx -->|o2.localhost| O2
-    Nginx -->|jaeger.localhost| Jaeger
+    Nginx -->|llama.localhost| Llama[Inference :11500]
+    Nginx -->|embed.localhost| Embed[Embeddings :11501]
+    Nginx -->|jaeger.localhost| Jaeger[Jaeger v2 :16686]
     Nginx -->|gemstash.localhost| Gemstash[Gemstash :9292]
-    Nginx -->|Phalanx play /otel/| OTel
-    Context --> PG[(PostgreSQL :5432 / database my)]
-    Context --> Bus[Message Bus coordinator · optional]
-    Bus --> PG
-    Bus --> Redis[(Redis :6379)]
-    Context --> Llama[Inference :11500]
-    Context --> Embed[Embeddings :11501]
-    Context --> OTel[OTel Collector :4317 / :4318]
+    Nginx -->|Phalanx play /otel/| OTel[OTel Collector :4317 / :4318]
+    Zdots --> PG[(PostgreSQL :5432 / database my)]
+    Zdots --> Redis[(Redis :6379)]
+    Zdots --> Llama
+    Zdots --> Embed
     Media --> Llama
     Media --> OTel
     Zdots --> OTel
-    OTel --> O2[OpenObserve :5080]
-    OTel --> Jaeger[Jaeger :16686]
+    OTel --> Jaeger
 ```
+
+For build-time static SVGs of the ecosystem, service plane, AI layer, and URL routing, see [docs/diagrams/README.md](diagrams/README.md).
 
 The catalog includes additional local endpoints such as Redis, Gemstash, the
 async worker, optional Colima and Message Bus coordinator, and the static

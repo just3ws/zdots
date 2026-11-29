@@ -48,6 +48,7 @@ brew "kubernetes-cli" # kubectl — paired with colima for local container/k8s w
 brew "coreutils" # GNU File, Shell, and Text utilities
 brew "csvlens" # Command-line csv viewer
 brew "curl" # Get a file from an HTTP, HTTPS or FTP server
+brew "d2" # Modern diagram scripting language (build-time ELK SVGs across platform)
 brew "dasel" # JSON, YAML, TOML, XML, and CSV query and modification tool
 brew "dashing" # Generate Dash documentation from HTML files
 brew "difftastic"   # structural (AST-aware) diffs — easier for agents/humans to read
@@ -103,6 +104,7 @@ brew "lnav" # Curses-based tool for viewing and analyzing log files
 brew "luacheck" # Tool for linting and static analysis of Lua code
 brew "luarocks" # Package manager for the Lua programming language
 brew "mactop" # Apple Silicon Monitor Top written in Go Lang
+brew "marp-cli" # Markdown presentation ecosystem CLI (version-controlled slide decks)
 brew "mkcert" # Simple tool to make locally trusted development certificates
 brew "mermaid-cli" # CLI for Mermaid library
 brew "usage" # Tool for working with usage-spec CLIs
@@ -170,6 +172,7 @@ brew "tree" # Display directories as trees (with optional color/HTML output)
 brew "tree-sitter-cli" # Parser generator tool
 brew "trivy" # Vulnerability scanner for container images, file systems, and Git repos
 brew "trufflehog" # Find and verify credentials
+brew "typst" # Modern markup-based typesetting system for formal specs & PDF monographs
 brew "universal-ctags" # Maintained ctags implementation
 brew "uv" # Extremely fast Python package installer and resolver, written in Rust
 brew "visidata"     # TUI spreadsheet for SQLite/PostgreSQL — interactive command_runs analysis
@@ -187,6 +190,7 @@ brew "yarn" # JavaScript package manager
 brew "yazi"         # File manager with image/video/Markdown previews (`y`; config in adots)
 brew "yq" # Process YAML, JSON, XML, CSV and properties documents from the CLI
 brew "yt-dlp" # Feature-rich command-line audio/video downloader
+brew "z3" # High-performance SMT theorem prover (unbounded formal proofs across platform)
 brew "zoxide" # Shell extension to navigate your filesystem faster
 brew "zsh" # UNIX shell (command interpreter)
 brew "zsh-autopair" # Auto-close and delete matching delimiters in zsh

@@ -1,0 +1,108 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# ---
+# name: zdots-diagrams
+# domain: docs
+# purpose: Compile and drift-check build-time D2 and Graphviz DOT architecture diagrams to static SVGs
+# usage: zdots-diagrams [build|check] [--help]
+# ---
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+ROOT = File.expand_path("..", __dir__)
+SRC_DIR = File.join(ROOT, "docs", "diagrams")
+OUT_DIR = File.join(SRC_DIR, "svg")
+
+USAGE = <<~TEXT
+  Usage: zdots-diagrams <command>
+
+  Compile and drift-check build-time D2 (.d2) and Graphviz (.dot) diagrams
+  in docs/diagrams/ into static SVGs in docs/diagrams/svg/.
+
+  Commands:
+    build     Compile all docs/diagrams/*.{d2,dot} into docs/diagrams/svg/*.svg (default)
+    check     Compile into a temp dir and fail if any committed SVG is missing or drifted
+    -h, --help  Show this help
+
+  Conventions (aligned across zdots, just3ws.github.io, phalanxduel, and media-pipeline):
+    D2:       d2 --layout=elk --theme=0 --dark-theme=200 --pad=24 <src> <out>
+    Graphviz: dot -Tsvg <src> -o <out>
+TEXT
+
+def run_cmd(*cmd)
+  stdout, stderr, status = Open3.capture3(*cmd)
+  return if status.success?
+
+  warn "zdots-diagrams: command failed: #{cmd.join(' ')}"
+  warn stderr unless stderr.empty?
+  warn stdout unless stdout.empty?
+  exit status.exitstatus
+end
+
+def compile_all(target_dir)
+  FileUtils.mkdir_p(target_dir)
+  d2_files = Dir[File.join(SRC_DIR, "*.d2")].sort
+  dot_files = Dir[File.join(SRC_DIR, "*.dot")].sort
+
+  if d2_files.empty? && dot_files.empty?
+    warn "zdots-diagrams: no .d2 or .dot files found in #{SRC_DIR}"
+    exit 1
+  end
+
+  d2_files.each do |src|
+    name = File.basename(src, ".d2")
+    out = File.join(target_dir, "#{name}.svg")
+    puts "[d2] #{File.basename(src)} -> #{name}.svg"
+    run_cmd("d2", "--layout=elk", "--theme=0", "--dark-theme=200", "--pad=24", src, out)
+  end
+
+  dot_files.each do |src|
+    name = File.basename(src, ".dot")
+    out = File.join(target_dir, "#{name}.svg")
+    puts "[dot] #{File.basename(src)} -> #{name}.svg"
+    run_cmd("dot", "-Tsvg", src, "-o", out)
+  end
+
+  [d2_files.size, dot_files.size]
+end
+
+cmd = ARGV.first || "build"
+
+case cmd
+when "-h", "--help", "help"
+  puts USAGE
+  exit 0
+when "build"
+  d2_count, dot_count = compile_all(OUT_DIR)
+  puts "zdots-diagrams: compiled #{d2_count} D2 and #{dot_count} Graphviz diagram(s) into docs/diagrams/svg/."
+when "check"
+  drifted = []
+  Dir.mktmpdir("zdots-diagrams-") do |tmp|
+    compile_all(tmp)
+    Dir[File.join(tmp, "*.svg")].sort.each do |rendered|
+      name = File.basename(rendered)
+      committed = File.join(OUT_DIR, name)
+      if !File.exist?(committed)
+        drifted << "missing: docs/diagrams/svg/#{name}"
+      elsif File.read(committed) != File.read(rendered)
+        drifted << "drifted: docs/diagrams/svg/#{name}"
+      end
+    end
+  end
+
+  if drifted.empty?
+    puts "zdots-diagrams: all committed SVGs match their sources."
+    exit 0
+  else
+    warn "zdots-diagrams: SVG drift detected — run `zdots-diagrams build`:"
+    drifted.each { |d| warn "  - #{d}" }
+    exit 1
+  end
+else
+  warn "zdots-diagrams: unknown command: #{cmd}"
+  warn USAGE
+  exit 1
+end
