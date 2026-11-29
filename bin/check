@@ -594,8 +594,8 @@ if command -v shellcheck >/dev/null 2>&1; then
   fi
 fi
 
-# A managed machine keeps the employer's ~/.zshenv and hands off to zdots with
-# one uncommented line (docs/work-migration-playbook.md, Phase 5):
+# A pre-configured host keeps its existing ~/.zshenv and hands off to zdots with
+# one uncommented bridge line:
 #   [ -r "$HOME/.config/zsh/.zshenv" ] && source "$HOME/.config/zsh/.zshenv"
 zshenv_bridges_to_zdots() {
   [[ -f "$HOME/.zshenv" ]] \

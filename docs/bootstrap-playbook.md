@@ -13,7 +13,7 @@ This playbook defines the exact sequence for bringing up a fresh macOS machine t
 > **Single-Link AI Agent Entrypoint:** You can hand this file directly to an AI coding agent via its GitHub URL (`https://github.com/just3ws/zdots/blob/main/docs/bootstrap-playbook.md` or raw `https://raw.githubusercontent.com/just3ws/zdots/main/docs/bootstrap-playbook.md`) even before `zdots` is cloned locally. The agent will follow the **Agent Behavioral Contract & Ambiguity Protocol** below, inspect the machine, ask you to resolve any ambiguities, complete Phase 0 with your confirmation, and execute Phases 1 through 6 safely.
 
 > [!WARNING]
-> **Pre-Configured or Existing Machines:** If this machine already has existing developer configurations, runtimes (e.g. PostgreSQL 17, mise, Colima), 1Password, an existing `~/.ssh` directory, or an IT onboarding log, the agent MUST switch immediately to the **[Work Machine Migration Playbook](work-migration-playbook.md)** (`https://raw.githubusercontent.com/just3ws/zdots/main/docs/work-migration-playbook.md`). Never run an unconditional `bin/bootstrap` over a pre-configured machine.
+> **Pre-Configured or Existing Machines:** If this machine already has existing developer configurations, runtimes (e.g. PostgreSQL 17, mise, Colima), 1Password, or an existing `~/.ssh` directory, never run an unconditional `bin/bootstrap` or `adots` restore over pre-existing host-managed files. Audit and back up existing configs first, then apply selective restores and local overrides via `~/.config/zsh/.zdots.local`.
 
 ---
 
@@ -25,7 +25,7 @@ When an AI agent reads this playbook from GitHub or local disk, it operates unde
    - Before writing `.zdots.local` or mutating the system, if any setting is ambiguous or unspecified (such as whether `ZDOTS_CONTEXT` is `work` or `home`, what corporate `GIT_AUTHOR_EMAIL` to configure, whether a corporate proxy is needed, or whether an existing tool/dotfile should be kept), **stop and ask the user directly**.
 2. **Auto-Detect New vs. Pre-Existing Machine State First:**
    - Before cloning or running `bin/bootstrap`, probe `~/.zshrc`, `~/.gitconfig`, `~/.ssh/config`, `~/.config/mise/config.toml`, `brew leaves`, `mise ls`, and `pg_isready`.
-   - If pre-existing developer toolchains, SSH keys/agents, or custom dotfiles are present, **do not run unconditional `bin/bootstrap`**. Notify the user and transition to `docs/work-migration-playbook.md` so all existing configurations are backed up and three-way merged.
+   - If pre-existing developer toolchains, SSH keys/agents, or custom dotfiles are present, **do not run unconditional `bin/bootstrap`**. Notify the user so existing configurations are backed up and selectively merged.
 3. **Play Nice with the Host OS & Existing Setup:**
    - Back up any pre-existing `$HOME` dotfiles to `~/.it-backup-$(date +%Y%m%d_%H%M%S)/` before modifying or linking anything.
    - Never overwrite `~/.ssh/config`, 1Password SSH agent sockets, or corporate certificates.
@@ -62,7 +62,7 @@ Verify Command Line Tools, Homebrew, and check whether the machine already has e
 xcode-select -p || xcode-select --install
 command -v brew || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# Probe for pre-existing developer state (if found, switch to docs/work-migration-playbook.md):
+# Probe for pre-existing developer state (if found, back up and merge selectively):
 ls -la ~/.zshrc ~/.gitconfig ~/.ssh/config ~/.config/mise/config.toml 2>/dev/null || true
 ```
 

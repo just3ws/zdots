@@ -3,7 +3,7 @@
 This is the authoritative guide for standing up zdots on a new macOS machine.
 All steps are idempotent — safe to re-run.
 
-> **AI Agent Orchestration:** For a fresh machine setup across zdots, adots, vdots, and my while preserving structural parity and work/home isolation, see the [Bootstrap Playbook](docs/bootstrap-playbook.md). For migrating/cloning onto a pre-configured work machine with existing toolchains (Postgres 17, mise, Colima, 1Password, onboarding log), see the [Work Migration Playbook](docs/work-migration-playbook.md).
+> **AI Agent Orchestration:** For a fresh machine setup across zdots, adots, and vdots, see the [Bootstrap Playbook](docs/bootstrap-playbook.md). On a pre-configured machine with existing toolchains, audit and back up existing configs before selectively restoring dotfiles.
 
 ## Prerequisites
 
@@ -25,18 +25,15 @@ git clone <your-remote> ~/.config/zsh
 
 > **Username agnosticism:** all paths in the repo use `$HOME`, `$USER`, or XDG variables — no hardcoded usernames. The launchd plist files written to `~/Library/LaunchAgents/` contain absolute paths (launchd requirement), but they are generated at install time by `bootstrap` / `llama-ctl install` using `$HOME`, so they are correct for any username on any machine.
 
-## Before running bootstrap on a work machine
+## Before running bootstrap on a restricted or pre-configured host
 
-Review the four-repository split and remaining onboarding gates in
-[Work and personal setup](docs/work-profile.md) first.
-
-**Do these steps before `bootstrap` — not after.** Bootstrap reads `.zdots.local` at runtime; if the file isn't present before it runs, PHI warnings are skipped and `ZDOTS_CONTEXT` defaults to `home`.
+**Do these steps before `bootstrap` — not after.** Bootstrap reads `.zdots.local` at runtime; if the file isn't present before it runs, local-only overrides are skipped and `ZDOTS_CONTEXT` defaults to `home`.
 
 ```bash
 # 1. Create your local config from the template
 cp ~/.config/zsh/.zdots.local.example ~/.config/zsh/.zdots.local
 
-# 2. Set work context and corporate network — required before brew bundle runs
+# 2. Set local context and proxy settings if needed — before brew bundle runs
 $EDITOR ~/.config/zsh/.zdots.local
 ```
 

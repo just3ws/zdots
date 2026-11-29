@@ -77,11 +77,10 @@ when the file is absent.
      git config -f "$f" commit.gpgsign true
      git config -f "$f" tag.gpgsign true
      ```
-   - *Employer-managed machine* — the employer's `~/.gitconfig` usually
-     already carries the signing block (see the
-     [work migration playbook](work-migration-playbook.md), Phase 4). Keep it
-     as-is; do not repeat it in `config.signing`. Signing then applies to the
-     platform repos too, because adots' config is included after it.
+   - *Pre-configured / managed machine* — an existing `~/.gitconfig` may
+     already carry the signing block. Keep it as-is; do not repeat it in
+     `config.signing`. Signing then applies to the platform repos too, because
+     adots' config is included after it.
 4. **Local verification** — git can only check SSH signatures against an
    allowed-signers list:
    ```sh
