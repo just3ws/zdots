@@ -299,7 +299,7 @@ flowchart LR
 |---|---|---|
 | `shell` | zsh · zle · widget · conf.d · zdots-ctl | ZLE widgets, check helpers, AI call pattern, OTel spans |
 | `ruby` | sequel · migration · .rb · zdots_rw | Sequel migrations, pgcrypto accessors, PHI columns |
-| `phi` | phi · hipaa · ssn · mrn · pgcrypto · encrypt | 6-layer PHI defense, posture verification |
+| `phi` | privacy · redaction · encryption · posture | Multi-layer sensitive-data defense & posture verification |
 | `default` | *(fallback)* | DB roles, tool names, capture constraints |
 
 All prompts use the **Caveman Voice**: technical precision, zero filler, code first.

@@ -37,18 +37,16 @@ cp ~/.config/zsh/.zdots.local.example ~/.config/zsh/.zdots.local
 $EDITOR ~/.config/zsh/.zdots.local
 ```
 
-Minimum changes for a work machine:
+Minimum changes for a restricted / local-only host:
 
 ```bash
-ZDOTS_CONTEXT=work                           # activates all PHI-safe defaults
-HTTP_PROXY=http://corporate-proxy:8080       # if your network requires a proxy
-HTTPS_PROXY=http://corporate-proxy:8080
-NO_PROXY=localhost,127.0.0.1,.internal
-GIT_AUTHOR_EMAIL=firstname.lastname@company.com
-GIT_COMMITTER_EMAIL=firstname.lastname@company.com
+ZDOTS_CONTEXT=work                           # activates strict local-only defaults
+HTTP_PROXY=http://proxy.example:8080         # if your network requires a proxy
+HTTPS_PROXY=http://proxy.example:8080
+NO_PROXY=localhost,127.0.0.1,.local
 ```
 
-> **adots warning:** bootstrap clones and restores `adots` (home dotfiles) to `$HOME`. On a corporate Mac, tracked IT-managed files can be overwritten by the adots restore step. Bootstrap currently has no skip-restore option or automatic backup. Review the exact tracked paths and create a recoverable backup before running it; defer bootstrap if those files must remain IT-managed.
+> **adots warning:** bootstrap clones and restores `adots` (home dotfiles) to `$HOME`. On a pre-configured Mac, existing host-managed files can be overwritten by the adots restore step. Review the exact tracked paths and create a recoverable backup before running it; defer restore if those files must remain untouched.
 
 ## Bootstrap (automated)
 
@@ -66,7 +64,7 @@ This single command:
 - Creates `.zdots.local` from the example template if it doesn't exist
 - Creates and migrates the `my` PostgreSQL database
 
-Model downloads (~5.2 GB total) are **non-blocking** — if HuggingFace is unreachable on a corporate network, bootstrap warns and continues. Run `llama-ctl model-download --draft` later when off the corporate network or after proxy config is confirmed.
+Model downloads (~5.2 GB total) are **non-blocking** — if HuggingFace is unreachable on a restricted network, bootstrap warns and continues. Run `llama-ctl model-download --draft` later when network/proxy access is available.
 
 ## Machine identity (required after bootstrap)
 
@@ -127,9 +125,9 @@ override it in `.zdots.local`:
 ZDOTS_MIGRATION_URL=postgresql://yourusername@localhost/my
 ```
 
-## PHI safety — work machine checklist
+## Privacy & Sensitive-Data Safety Checklist
 
-If `ZDOTS_CONTEXT=work` or this machine will touch protected health information,
+If `ZDOTS_CONTEXT=work` or this machine handles sensitive data,
 complete this checklist **before running any AI tooling**.
 
 ### How the PHI-safe mode works
@@ -222,7 +220,7 @@ After deletion, `env.sh` loads all secrets directly via `zdots-keychain_load`.
 zdots-ctl check
 ```
 
-On a work machine this runs a full PHI posture check in addition to service
+In restricted mode this runs a full privacy posture check in addition to service
 health. All of the following must pass before the machine is safe for PHI work:
 
 | Check | Passes when |
@@ -243,7 +241,7 @@ the DB encryption key is missing. Fix before proceeding.
 
 ### Step 5 — Zero-AI mode for unknown network environments
 
-If the corporate proxy situation is unresolved or llama.cpp is not yet running,
+If proxy settings are unresolved or llama.cpp is not yet running,
 disable AI entirely. The system runs fully without it:
 
 ```bash
@@ -284,12 +282,12 @@ Stream live: `log stream --predicate 'subsystem == "com.zdots"'`
 **AI call scrubber** (`lib/phi_scrubber.bash`) applies the same patterns to all
 content before it is sent to the inference endpoint or stored in the DB.
 
-Site-specific patterns (patient account numbers, employee IDs) belong in
+Site-specific redaction patterns (custom account numbers, internal IDs) belong in
 `etc/phi-patterns.yaml` — the **PHI Pattern Registry** and sole source of truth
 for all patterns. Add a YAML entry:
 
 ```yaml
-- name: patient_account
+- name: custom_account_id
   regex: 'ACC[0-9]{8}'
   replace: '[REDACTED-ACC]'
   weight: 85
@@ -299,7 +297,7 @@ The registry is committed to git (it is configuration, not a secret). Patterns
 compile at shell startup and apply to all layers (history hook, analytics
 capture, AI pipeline) automatically — no per-layer wiring required.
 
-The scrubber is the **first** layer, not the last. Do not send raw patient record
+The scrubber is the **first** layer, not the last. Do not send raw sensitive records
 excerpts to AI — patterns are not exhaustive.
 
 Full policy: `backlog/docs/doc-002 - PHI-Safety-Policy.md`
@@ -455,7 +453,7 @@ Machine-specific config lives only in `.zdots.local` (gitignored).
 
 ```
 home machine:  .zdots.local  →  ZDOTS_CONTEXT=home
-work machine:  .zdots.local  →  ZDOTS_CONTEXT=work, corporate proxy, work email
+restricted host: .zdots.local →  ZDOTS_CONTEXT=work, proxy, scoped git identity
 ```
 
 No context or identity leaks between machines — config is gitignored.

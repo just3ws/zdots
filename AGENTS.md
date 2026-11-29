@@ -119,30 +119,28 @@ per ADR-0004 — opt-in via `$ZDOTS_VAULT_ROOT`, not a core platform dependency.
 Current component topology and PATH ownership: [docs/platform-map.md](docs/platform-map.md).
 Platform governance and host/agent contracts: [docs/constitution.md](docs/constitution.md).
 
-**Work-extension hook surface (Z-262).** None of the three core platform repos
-carries any tenant/employer identity — that lives entirely in a separate,
+**External extension hook surface (Z-262).** None of the three core platform repos
+carries any private or external identity — that lives entirely in a separate,
 untracked repo at `${ZDOTS_WORK_EXT:-~/.config/zdots-work}` (own history, own
 remote, never a submodule), loaded by `conf.d/31-work-ext.zsh` if present.
-See §10 for the PHI-pattern overlay contract and `.zdots.local.example` for
+See §10 for the pattern overlay contract and `.zdots.local.example` for
 the full env-var hook list (`ZDOTS_WORK_EXT`, `ZDOTS_K8S_DEFAULT_NS`,
-`ZDOTS_APP_LOG`). adots/vdots have no work-extension touchpoints as of
+`ZDOTS_APP_LOG`). adots/vdots have no external-extension touchpoints as of
 this writing; if one is ever needed there, give it the same
 gitignored-local-override treatment, never a tracked identifier.
 
-**Work-machine repository delineation & Git identity boundary.**
-When operating on a work machine, keep personal open-source repos (`zdots`, `adots`,
-`vdots`) strictly delineated from corporate repositories to prevent bidirectional leakage:
-- **No corporate leakage into open-source:** Platform commits must never carry
-  corporate email addresses (`@company.com`), internal hostnames, tenant secrets,
-  or proprietary patterns. Run `bin/secret-scan` before committing.
-- **No personal leakage into work:** Corporate repos must default to the work identity.
+**Repository delineation & Git identity boundary.**
+Keep public platform repos (`zdots`, `adots`, `vdots`) strictly delineated from
+any external/private repositories to prevent bidirectional leakage:
+- **No external leakage into public repos:** Platform commits must never carry
+  private email addresses, internal hostnames, secrets, or proprietary patterns.
+  Run `bin/secret-scan` before committing.
 - **Deterministic resolution:** Scoped automatically via `~/.config/git/config`
   (`includeIf` rules). Any commit inside `~/.config/zsh`, `~/.homegit`, or
-  `~/.config/nvim` resolves to `mike@just3ws.com`; all corporate repos default to
-  the work identity. Verify with `git config user.email` before creating commits.
-- **Keep tweaks minimal:** Do not undertake broad platform refactoring on a work host.
-  Restrict changes to necessary portability or environment accommodations, and
-  backport generic improvements upstream via the migration report.
+  `~/.config/nvim` resolves to `mike@just3ws.com`. Verify with
+  `git config user.email` before creating commits.
+- **Keep host-specific tweaks minimal:** Restrict machine-specific adjustments
+  to `.zdots.local` and portability accommodations.
 
 **Bootstrapping onto a new or pre-configured computer:**
 - **Pre-configured machine:** Audit existing `~/.ssh`, 1Password agent wiring, `~/.gitconfig`, and `~/.config/mise/config.toml` before running `bin/bootstrap`; never overwrite pre-existing host-managed files unconditionally. Set local overrides in `~/.config/zsh/.zdots.local` (e.g., `ZDOTS_CONTEXT=work`, `ZDOTS_POSTGRES_VERSION=17`) before bootstrapping.
@@ -277,10 +275,10 @@ Do **not** set `DATABASE_URL` — it has no owner in this stack and causes confu
 Local inference is the default (`ZDOTS_AI_MODE=local`). **Oh-My-Pi (`zomp`)** is the
 primary multi-role AI coding surface, unifying local `llama.cpp` with frontier
 models; see [OMP.md](OMP.md) and [docs/agents/ai-surface.md](docs/agents/ai-surface.md).
-- **Work (`ZDOTS_CONTEXT=work`)**: **Claude Code + Local LLM (`llama.cpp`)** is the
-  immediate primary pair (`zomp` runs strictly local `--offline` unless an
-  employer-sanctioned `ZDOTS_WORK_AI_GATEWAY_URL` is set). Cloud consumer lanes
-  (`--hybrid`, `--or`, `omp-gateway-ctl import-keychain`) are hard-blocked.
+- **Restricted / Offline (`ZDOTS_CONTEXT=work`)**: `zomp` runs strictly local
+  (`--offline`) unless a custom gateway (`ZDOTS_WORK_AI_GATEWAY_URL`) is
+  configured. Consumer cloud lanes (`--hybrid`, `--or`,
+  `omp-gateway-ctl import-keychain`) are hard-blocked.
 - **Home**: **OMP (`zomp --hybrid`) + `omp-gateway-ctl`** (`127.0.0.1:11509`/`11510`)
   routes `smol` tasks to local `llama.cpp` ($0, zero quota burn) and `default`/`plan`/`slow`
   across authenticated frontier accounts (Gemini, Codex, Copilot, OpenRouter, HF)
@@ -401,15 +399,15 @@ Only comment WHY, not WHAT. Use vocabulary consistently:
 
 ---
 
-## 10. PHI Operating Mode
+## 10. Privacy & Sensitive-Data Operating Mode
 
-This codebase operates near protected health information. The following rules are **non-negotiable** and enforced at the kernel/OS boundary — not just by convention.
+This platform enforces strict local-only privacy guardrails at the OS/shell boundary — not just by convention.
 
 **Hard rules:**
-- `ZDOTS_AI_MODE=local` is the default. Never change it to `cloud` without an explicit security review for that machine.
+- `ZDOTS_AI_MODE=local` is the default. Never change it to `cloud` without an explicit review for that machine.
 - `ZDOTS_CAPTURE_ENABLED=0` until `ZDOTS_DB_ENCRYPTION_KEY` is provisioned in Keychain and DB encryption is verified.
-- `ZDOTS_CMD_ANALYTICS=0` on work machines — `.zdots.work` enforces this. Never enable it without checking `ZDOTS_CONTEXT`.
-- All AI calls pass through `lib/phi_scrubber.bash` before sending. The scrubber is the **first** gate, not the last — do not send raw patient records.
+- `ZDOTS_CMD_ANALYTICS=0` in restricted contexts (`ZDOTS_CONTEXT=work`) — `.zdots.work` enforces this.
+- All AI calls pass through `lib/phi_scrubber.bash` before sending. The scrubber is the **first** gate, not the last — never send raw sensitive records.
 - All shell commands pass through `_zca_redact` (suppress + scrub) before reaching the analytics store. Suppress-flagged commands (connection strings) are dropped entirely — not redacted. This is enforced in `conf.d/56-cmd-analytics.zsh`.
 - `lib/ai_boundary.bash` enforces locality: exits 2 if `ZDOTS_AI_MODE=none`, exits 1 if endpoint is not loopback/RFC-1918 in local mode.
 - To add a PHI or credential pattern, edit `etc/phi-patterns.yaml` **only**. The single sanctioned extension is the work-extension layer (`${ZDOTS_WORK_EXT:-~/.config/zdots-work}/phi-patterns.d/*.yaml`, Z-262): tenant fragments that `zdots-otel-phi-compile` merges at compile time. A fragment may add whole patterns, or add tenant-verified non-PHI route exemptions to a `redact_all_except` structural rule — it cannot edit or remove a base pattern, and the live `--probe` gate must still pass. No other file may define patterns. The registry auto-compiles at shell startup and applies to all layers.
