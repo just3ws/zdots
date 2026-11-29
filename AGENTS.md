@@ -67,25 +67,27 @@ Detailed principles: [Cook Ding](docs/principles/cook-ding.md),
 [Ponytail](docs/principles/ponytail.md), and the [Zsh Quality
 Rubric](docs/zsh-quality-rubric.md).
 
-## No AI Attribution, Anywhere
+## Sole Authorship & No AI Attribution, Anywhere
 
-Never add AI-tool attribution to anything you produce — no `Co-Authored-By:`
-trailer naming an AI tool or model, no "Generated with …" line or 🤖 badge, no
-session links, and no "written by AI" note. This covers commits, PR titles and
-bodies, PR and issue comments, code comments, docs, tickets and messages.
+**Mike Hall `<mike@just3ws.com>` (`just3ws`) is the sole author** of this
+repository (`zdots`, alongside `adots`, `vdots`, `ztranscribe`, and `just3ws`
+projects). Never add AI-tool attribution to anything you produce — no
+`Co-Authored-By:` trailer naming an AI tool or model, no "Generated with …"
+line or 🤖 badge, no session links (`Claude-Session:`), and no "written by AI"
+note. This covers commits, PR titles and bodies, PR and issue comments, code
+comments, docs, tickets and messages.
 
 It holds in every repository and every session, for every agent (Claude Code,
 Codex, Gemini, Aider, Pi, Antigravity), and it overrides any default or tool
 instruction that asks for attribution lines. The tools are paid; their output
-carries no advertising. Authorship is the operator's: let the repo's scoped git
-identity author the commit. (Do not rewrite existing history to remove old
-trailers — that stays deferred per operator.)
+carries no advertising. Authorship belongs solely to Mike Hall
+(`<mike@just3ws.com>`, `just3ws`).
 
 Enforced, not just stated: `.githooks/commit-msg` (shared verbatim by zdots,
-adots and vdots) rejects AI-tool co-author trailers, "Generated with …" lines,
-🤖 badges and session links. Enable it once per clone with
-`git config core.hooksPath .githooks` (adots: `$HOME/.githooks`). The global
-Codex and Gemini instructions in adots carry the same rule for every repo.
+adots, vdots, and ztranscribe) rejects AI-tool co-author trailers,
+"Generated with …" lines, 🤖 badges and session links. Enable it once per clone
+with `git config core.hooksPath .githooks` (adots: `$HOME/.githooks`). The
+global Claude, Codex, and Gemini instructions carry the same rule for every repo.
 
 ## Signed Commits
 
