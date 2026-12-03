@@ -270,7 +270,7 @@ cmd_run_check() {
 }
 
 cmd_status() {
-  if launchctl list 2>/dev/null | grep -q "$LABEL"; then
+  if grep -q "$LABEL" < <(launchctl list 2>/dev/null); then
     printf 'zdots-watch: loaded (interval %ss)\n' "$INTERVAL"
   else
     printf 'zdots-watch: not loaded. Run: zdots-watch --install\n'
@@ -287,7 +287,7 @@ cmd_status() {
   else
     printf 'no state yet. Run: zdots-watch run\n'
   fi
-  if launchctl list 2>/dev/null | grep -q "$CHECK_LABEL"; then
+  if grep -q "$CHECK_LABEL" < <(launchctl list 2>/dev/null); then
     printf 'check suite: loaded (daily %02d:17)\n' "$CHECK_HOUR"
   else
     printf 'check suite: not loaded. Run: zdots-watch --install-check\n'

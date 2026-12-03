@@ -62,8 +62,8 @@ fi
 [[ -f "$GRAPH" ]] || { printf 'zdots-graph-audit: no graph at %s — run: graphify update .\n' "$GRAPH" >&2; exit 1; }
 
 # ── Graph helpers (graphify always exits 0; parse stdout) ────────────────────
-_node_exists() { graphify explain "$1" 2>/dev/null | grep -q '^Node:'; }
-_path_exists() { graphify path "$1" "$2" 2>/dev/null | grep -q 'Shortest path'; }
+_node_exists() { grep -q '^Node:' < <(graphify explain "$1" 2>/dev/null); }
+_path_exists() { grep -q 'Shortest path' < <(graphify path "$1" "$2" 2>/dev/null); }
 
 # Assert: symbol SRC reaches symbol DST. FAIL only when both exist but no path
 # (a real bypass); WARN if a contract symbol is missing (likely a refactor).
@@ -92,7 +92,7 @@ _assert_reaches "encrypted_attribute" "current_key" "encrypted attrs must go thr
 # ── Drift: import cycles ─────────────────────────────────────────────────────
 _sec "Structure"
 if [[ -f graphify-out/GRAPH_REPORT.md ]]; then
-  if grep -A1 '## Import Cycles' graphify-out/GRAPH_REPORT.md | grep -q 'None detected'; then
+  if grep -q 'None detected' < <(grep -A1 '## Import Cycles' graphify-out/GRAPH_REPORT.md); then
     _ok "no import cycles"
   else
     _warn "import cycles present — see graphify-out/GRAPH_REPORT.md"

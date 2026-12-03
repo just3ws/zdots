@@ -373,7 +373,7 @@ if [[ "$SKIP_GEMS" -eq 0 ]]; then
       step "ensure gem: $_gem_name${_gem_ver:+ $_gem_ver}"
 
       # Check if already installed at any version (fast path to idempotency).
-      if gem list --exact --no-verbose "$_gem_name" 2>/dev/null | grep -q "^${_gem_name} "; then
+      if grep -q "^${_gem_name} " < <(gem list --exact --no-verbose "$_gem_name" 2>/dev/null); then
         log "gem already installed: $_gem_name"
         _skipped=$(( _skipped + 1 ))
         continue

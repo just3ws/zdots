@@ -108,7 +108,7 @@ _detect_domain() {
   local name pattern
   while IFS=$'\t' read -r name pattern; do
     [[ -z "$name" || -z "$pattern" ]] && continue
-    printf '%s' "$lower" | grep -qE "$pattern" 2>/dev/null && { printf '%s' "$name"; return; }
+    grep -qE "$pattern" <<<"$lower" 2>/dev/null &&{ printf '%s' "$name"; return; }
   done < <(yq -r '.domains[] | (.name + "\t" + .pattern)' "$_DOMAINS_FILE" 2>/dev/null | tr -d '\r')
 
   printf 'default'
