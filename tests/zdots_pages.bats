@@ -7,7 +7,7 @@
 setup() {
   load "setup.bash"
   setup_environment            # sets ZDOTDIR=REPO_ROOT so the real template resolves
-  BIN="$REPO_ROOT/bin"
+  BIN="$REPO_ROOT/libexec"
 
   TMP="$(mktemp -d)"
   # A throwaway repo with an origin remote and a docs/wiki tree.

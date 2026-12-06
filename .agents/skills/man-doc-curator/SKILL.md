@@ -9,10 +9,10 @@ description: Maintain, generate, validate, and curate man pages (man/man1, man/m
 
 ```bash
 # 1. Audit man page coverage across all bin/ tools
-bin/zdots-man-gen --check
+libexec/zdots-man-gen --check
 
 # 2. Generate missing man page stubs from --help output
-bin/zdots-man-gen
+libexec/zdots-man-gen
 
 # 3. Test docs and CLI interface contracts
 bats tests/docs_contract.bats
@@ -35,7 +35,7 @@ Zdots enforces strict documentation hygiene via automated Bats suites:
 
 2. **Man Page Parity (`zdots-man-gen --check`)**:
    - Every executable in `bin/` must have a corresponding man page in `man/man1/<command>.1` or `man/man8/<command>.8`.
-   - Unwritten stubs can be generated via `bin/zdots-man-gen`.
+   - Unwritten stubs can be generated via `libexec/zdots-man-gen`.
 
 3. **Fictional-Reference Linting (Z-153)**:
    - Any backticked \`zdots-*\` tool cited in docs (`AGENTS.md`, `docs/wiki/`, tier docs in `etc/docs-sync-manifest.yaml`) must exist and be executable in `bin/` or explicit in the test's allowlist.
@@ -60,7 +60,7 @@ When adding or touching an executable in `bin/` or `recipes/`:
   timeout 5 bin/<command> --help </dev/null
   ```
 - [ ] **Generate or Curate the Man Page**:
-  - Run `bin/zdots-man-gen` to generate the initial manual page.
+  - Run `libexec/zdots-man-gen` to generate the initial manual page.
   - Or curate an mdoc/groff manual page directly in `man/man1/<command>.1` (or `man/man8/` for root/system daemons).
   - Verify syntax with `mandoc -Tlint man/man1/<command>.1`.
 - [ ] **Update Tested Commands in `tests/docs_contract.bats`**:

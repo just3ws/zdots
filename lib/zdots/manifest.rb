@@ -3,7 +3,9 @@
 require_relative "config"
 
 module Zdots
+  # Service and MCP tool manifest for the zdots platform.
   module Manifest
+    # Registered platform services and their default endpoints/commands.
     SERVICES = {
       llama_cpp: {
         title: "llama.cpp (AI inference)",
@@ -29,6 +31,7 @@ module Zdots
       }
     }.freeze
 
+    # Registered MCP-exposed tools and their parameter schemas.
     TOOLS = [
       {
         name: "ctx_status",
@@ -94,14 +97,17 @@ module Zdots
     ].freeze
 
     class << self
+      # @return [Hash{Symbol => Hash}] registered platform services
       def services
         SERVICES
       end
 
+      # @return [Array<Hash>] all registered tools
       def tools
         TOOLS
       end
 
+      # @return [Array<Hash>] tools exposed via MCP
       def mcp_tools
         TOOLS.select { |t| t[:mcp] }
       end

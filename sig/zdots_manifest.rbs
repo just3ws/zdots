@@ -1,0 +1,30 @@
+module Zdots
+  module Config
+    DEFAULTS_RE: Regexp
+
+    @defaults: Hash[String, String]?
+
+    def self.defaults: () -> Hash[String, String]
+    def self.reset!: () -> nil
+    def self.get: (String key, ?String? fallback) -> String?
+    def self.ai_endpoint: () -> String?
+    def self.embed_endpoint: () -> String?
+    def self.otlp_endpoint: () -> String?
+    def self.jaeger_endpoint: () -> String?
+    def self.o2_endpoint: () -> String?
+    def self.database_url_default: () -> String?
+
+    private
+
+    def self.load_defaults: () -> Hash[String, String]
+  end
+
+  module Manifest
+    SERVICES: Hash[Symbol, Hash[Symbol, untyped]]
+    TOOLS: Array[Hash[Symbol, untyped]]
+
+    def self.services: () -> Hash[Symbol, Hash[Symbol, untyped]]
+    def self.tools: () -> Array[Hash[Symbol, untyped]]
+    def self.mcp_tools: () -> Array[Hash[Symbol, untyped]]
+  end
+end

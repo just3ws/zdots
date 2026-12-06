@@ -58,7 +58,7 @@ _otel_up() {
 }
 
 @test "zdots-snapshot: --help exits 0" {
-  run "$BIN/zdots-snapshot" --help
+  run "$REPO_ROOT/libexec/zdots-snapshot" --help
   [ "$status" -eq 0 ]
 }
 

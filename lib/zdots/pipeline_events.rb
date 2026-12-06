@@ -15,9 +15,18 @@ module Zdots
   # Per-job view (derived, not stored):
   #   jq -c 'select(.job_id=="<uuid>")' ~/.local/state/zdots/pipeline-events.jsonl
   module PipelineEvents
+    # Valid pipeline lifecycle event names.
     EVENTS = %w[started succeeded failed].freeze
 
+    # Immutable, structural pipeline event record.
     class Record < Data.define(:ts, :job_id, :job_type, :event, :attempt, :media_source_id, :error_class)
+      # @param ts [String, Time] ISO-8601 UTC timestamp
+      # @param job_id [String] job identifier
+      # @param job_type [String] job type name
+      # @param event [String, Symbol] lifecycle event (`started`, `succeeded`, `failed`)
+      # @param attempt [Integer, nil] attempt number
+      # @param media_source_id [Integer, String, nil] associated media source ID
+      # @param error_class [String, nil] error class name on failure
       def initialize(ts:, job_id:, job_type:, event:, attempt: nil, media_source_id: nil, error_class: nil)
         event_s = event.to_s
         raise ArgumentError, "invalid pipeline event: #{event_s}" unless EVENTS.include?(event_s)
@@ -39,6 +48,7 @@ module Zdots
         )
       end
 
+      # @return [Hash{String => Object}] compact JSON-serializable payload
       def to_payload
         {
           "ts" => ts,
@@ -52,12 +62,18 @@ module Zdots
       end
     end
 
+    # @return [String] path to the pipeline events JSONL stream
     def self.path
       ENV["ZDOTS_PIPELINE_EVENTS_FILE"] ||
         File.join(ENV.fetch("XDG_STATE_HOME", File.expand_path("~/.local/state")),
                   "zdots", "pipeline-events.jsonl")
     end
 
+    # @param event [String, Symbol] lifecycle event name
+    # @param job [Object] job object responding to `#id` and `#type`
+    # @param error [Exception, nil] optional error for `failed` events
+    # @param now [Time] event timestamp
+    # @return [Record] constructed pipeline event record
     def self.build_record(event, job, error: nil, now: Time.now.utc)
       attempt = job.attempts.to_i if job.respond_to?(:attempts) && job.attempts
       msid = job.payload["media_source_id"] if job.respond_to?(:payload) && job.payload.is_a?(Hash)
