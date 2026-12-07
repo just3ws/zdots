@@ -15,7 +15,10 @@ set -euo pipefail
 trap '' PIPE
 
 BREW_PREFIX="$(brew --prefix 2>/dev/null || printf /opt/homebrew)"
-HISTER_BIN="${BREW_PREFIX}/opt/hister/bin/hister"
+# Homebrew renamed the formula hister to nogon; accept either install.
+HISTER_FORMULA=nogon
+[[ -x "${BREW_PREFIX}/opt/nogon/bin/nogon" ]] || { [[ -x "${BREW_PREFIX}/opt/hister/bin/hister" ]] && HISTER_FORMULA=hister; }
+HISTER_BIN="${BREW_PREFIX}/opt/${HISTER_FORMULA}/bin/${HISTER_FORMULA}"
 HISTER_DATA_DIR="${HISTER_DATA_DIR:-$BREW_PREFIX/var/hister}"
 HISTER_SERVER_URL="${HISTER_SERVER_URL:-http://127.0.0.1:4433}"
 JUST3WS_WEBROOT="${BREW_PREFIX}/var/www/just3ws.github.io"
@@ -59,9 +62,9 @@ EOF
 }
 
 _check_hister() {
-  [[ -x "$HISTER_BIN" ]] || _die "hister binary not found at $HISTER_BIN"
+  [[ -x "$HISTER_BIN" ]] || _die "search engine not found at $HISTER_BIN (run: brew install nogon)"
   if ! curl -sf -m 2 "${HISTER_SERVER_URL}/" >/dev/null 2>&1; then
-    _die "Hister server not responding at ${HISTER_SERVER_URL} (run: brew services start hister)"
+    _die "Hister server not responding at ${HISTER_SERVER_URL} (run: brew services start $HISTER_FORMULA)"
   fi
 }
 
@@ -70,7 +73,7 @@ _cmd_status() {
   if curl -sf -m 2 "${HISTER_SERVER_URL}/" >/dev/null 2>&1; then
     _ok "Backend daemon running (${HISTER_SERVER_URL})"
   else
-    _err "Backend daemon down (${HISTER_SERVER_URL}) — run: brew services start hister"
+    _err "Backend daemon down (${HISTER_SERVER_URL}) — run: brew services start $HISTER_FORMULA"
     return 1
   fi
 

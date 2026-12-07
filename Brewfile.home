@@ -15,13 +15,13 @@ brew "docker-clean" # Clean Docker containers, images, networks, and volumes
 brew "fprobe" # Libpcap-based NetFlow probe
 brew "gnu-tar" # GNU version of the tar archiving utility
 brew "herdr" # Agent multiplexer that lives in your terminal
-brew "hister"       # active local browsing-history search service
 brew "html2text" # Advanced HTML-to-text converter
 brew "lynx" # Text-based web browser
 brew "mercurial" # Scalable distributed version control system
 brew "mkdocs" # Project documentation with Markdown
 brew "models" # Fast TUI and CLI for browsing AI models, benchmarks, and coding agents
 brew "nmap" # Port scanning utility for large networks
+brew "nogon" # Local search engine behind hister-sync (formerly hister)
 brew "pdfly" # CLI tool to extract (meta)data from PDF and manipulate PDF files
 tap "phalanxduel/tap" # Phalanx Duel command-line tools
 brew "phalanxduel/tap/duel-cli" # Interactive Go TUI client for Phalanx Duel
