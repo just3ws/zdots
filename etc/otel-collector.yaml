@@ -140,6 +140,14 @@ processors:
     limit_mib: 512
     spike_limit_mib: 128
 
+  # Drop zero-error SolidQueue polling/heartbeat spans so Jaeger stays focused on real work
+  filter/solidqueue:
+    error_mode: ignore
+    traces:
+      span:
+        - 'status.code != STATUS_CODE_ERROR and IsMatch(name, "^SolidQueue::(ReadyExecution|ScheduledExecution|ClaimedExecution|Process|Semaphore)")'
+        - 'status.code != STATUS_CODE_ERROR and name == "ActiveRecord.transaction" and IsMatch(attributes["code.namespace"], "^SolidQueue::(ReadyExecution|ScheduledExecution|Process)")'
+
   # Standard batching for all signals
   batch:
     timeout: 1s
@@ -179,6 +187,7 @@ connectors:
     dimensions:
       - name: event.type
       - name: http.response.status_code
+      - name: job.status
       - name: pv.stage
       - name: pv.outcome
     # Volume controls (Z-156): the duration_bucket series was ~60% of the O2
@@ -233,7 +242,7 @@ service:
     # Traces from apps → spanmetrics connector → rotated local file + Jaeger
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, resourcedetection, batch]
+      processors: [memory_limiter, filter/solidqueue, resourcedetection, batch]
       exporters: [file, otlp_grpc/jaeger, spanmetrics]
     # Metrics from apps + host + spanmetrics → rotated local file
     metrics:
