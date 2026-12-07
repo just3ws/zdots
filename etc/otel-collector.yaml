@@ -134,6 +134,12 @@ receivers:
         field: attributes.span_id
 
 processors:
+  # Prevent memory spikes during large batch runs
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 512
+    spike_limit_mib: 128
+
   # Standard batching for all signals
   batch:
     timeout: 1s
@@ -162,7 +168,7 @@ processors:
     attributes:
       - key: service.name
         value: app
-        action: upsert
+        action: insert
 
 connectors:
   # Generate RED metrics (rate, errors, duration) from trace spans
@@ -172,6 +178,9 @@ connectors:
         buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 5s, 10s]
     dimensions:
       - name: event.type
+      - name: http.response.status_code
+      - name: pv.stage
+      - name: pv.outcome
     # Volume controls (Z-156): the duration_bucket series was ~60% of the O2
     # store at ~2 GB/day. Exemplars attached trace IDs to every histogram point
     # (the dominant multiplier); query traces directly instead. A 60s flush
@@ -224,18 +233,18 @@ service:
     # Traces from apps → spanmetrics connector → rotated local file + Jaeger
     traces:
       receivers: [otlp]
-      processors: [resourcedetection, batch]
-      exporters: [debug, file, otlp_grpc/jaeger, spanmetrics]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters: [file, otlp_grpc/jaeger, spanmetrics]
     # Metrics from apps + host + spanmetrics → rotated local file
     metrics:
       receivers: [otlp, hostmetrics, spanmetrics]
-      processors: [resourcedetection, batch]
-      exporters: [debug, file/metrics]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters: [file/metrics]
     # Logs from apps + log files → rotated local file
     logs:
       receivers: [otlp, filelog/app]
-      processors: [resource/applogs, resourcedetection, batch]
-      exporters: [debug, file/logs]
+      processors: [memory_limiter, resource/applogs, resourcedetection, batch]
+      exporters: [file/logs]
     # Raw diagnostic taps — same receivers as the live trio, batch only (no phi), raw → file/diag.
     # The /diag suffix dodges the phi-compiler's name=="traces"/"logs" injection gates. Task 2
     # also exempts these from the otherwise-unconditional redaction/phi. Jaeger trace path is untouched.
