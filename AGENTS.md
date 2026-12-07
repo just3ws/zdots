@@ -63,7 +63,17 @@ Zdots is a modular, high-performance Zsh configuration ("Observable Control Plan
 - **Stop when the work is complete.** Review the diff, record provenance, and
   leave the next operator a concise handoff.
 
-Detailed principles: [Cook Ding](docs/principles/cook-ding.md),
+- **Shake the can before opening it.** Probe what you're holding first: a
+  no-op, a recoverable surprise, or a real snake. When the way back is unclear,
+  stop and think; a minute spent beats rebuilding the system after a bad eval
+  or overwrite.
+
+Order of the principles: Snake in a Can (what am I holding?), the Schrute Test
+(should I open it?), Cook Ding's Blade (how do I cut?), the Blink Test (did it
+actually work?).
+
+Detailed principles: [Snake in a Can](docs/principles/snake-in-a-can.md),
+[Cook Ding](docs/principles/cook-ding.md),
 [Ponytail](docs/principles/ponytail.md), and the [Zsh Quality
 Rubric](docs/zsh-quality-rubric.md).
 
