@@ -376,22 +376,10 @@ Related: ADR-0002, DSL Matrix (Gap 1)
 
 **In Issues & PRs:**
 
-```
-Title: PHI Scrubber unification — move redaction to Go binary
-
-Body:
-## Problem
-Dual-impl sync burden; silent divergence risk.
-
-## Solution
-Canonical Go binary (cmd/zdots-phi-scrub/), bash/Ruby adapters call it.
-
-## Benefits
-Single source, contract-test clarity, RE2 parity.
-
-## Related
-ADR-0002, Service Registry deepening (blocks on this)
-```
+Issues use the PSGOI brief (`.github/ISSUE_TEMPLATE/psgoi.md`). PR bodies use
+`.github/PULL_REQUEST_TEMPLATE.md`: Problem, Change, Scope and Risk, Checks,
+then the optional After Pull and Related. Both shapes are shared verbatim with
+vdots and adots: [docs/psgoi-and-pull-requests.md](docs/psgoi-and-pull-requests.md).
 
 **In Documentation:**
 
