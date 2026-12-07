@@ -116,7 +116,7 @@ cmd_install() {
   _check_bind
   [ "$OS" = "darwin" ] || _die "bare-metal install supports macOS only"
   mkdir -p "$INSTALL_DIR"
-  if [ ! -x "$BINARY" ] || ! "$BINARY" version 2>/dev/null | grep -q "v${VERSION}"; then
+  if [ ! -x "$BINARY" ] || ! grep -q "v${VERSION}" < <("$BINARY" version 2>/dev/null); then
     local url="https://github.com/jaegertracing/jaeger/releases/download/v${VERSION}/jaeger-${VERSION}-${OS}-${ARCH}.tar.gz"
     local tmp_dir; tmp_dir="$(mktemp -d)"
     trap 'rm -rf "$tmp_dir"' RETURN

@@ -69,7 +69,7 @@ if [[ -d "$NGINX_SERVERS" ]]; then
   vhosts="$(grep -rhE '^\s*server_name' "$NGINX_SERVERS" 2>/dev/null \
     | sed -E 's/^\s*server_name\s+//; s/;.*//' | tr ' ' '\n' | sort -u || true)"
 fi
-_has_vhost() { printf '%s\n' "$vhosts" | grep -qx "$1"; }
+_has_vhost() { grep -qx "$1" <<< "$vhosts"; }
 
 # ── Discover hosts to check, two families ────────────────────────────────────
 # *.localhost — RFC 6761: every resolver hard-wires this to loopback, so it
