@@ -20,7 +20,7 @@ append, don't rewrite history.
    first load. Trial artifacts live in `~/.cache/model-trials/` (delete after).
 
 Hardware context (work): Apple M5 Pro, 24GB unified. Practical ceiling for
-model + KV with the platform resident (Postgres, OpenObserve, colima, embed,
+model + KV with the platform resident (Postgres, Jaeger, colima, embed,
 Puma): **~13GB**.
 
 ## Results

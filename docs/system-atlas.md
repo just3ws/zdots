@@ -23,7 +23,7 @@ system's existing consoles:
   publication operations.
 - `lan.phalanxduel.com` for the project-owned Phalanx Duel LAN routes.
 - `observability.lan.phalanxduel.com` for Jaeger at `/jaeger/`.
-- `jaeger.localhost` for bare-metal Jaeger v2 trace inspection (`o2.localhost` / OpenObserve is retired).
+- `jaeger.localhost` for bare-metal Jaeger v2 trace inspection.
 
 The topology catalog is [`etc/system-topology.json`](../etc/system-topology.json).
 It records ownership, links, hostnames, process, port, lifecycle manager, and

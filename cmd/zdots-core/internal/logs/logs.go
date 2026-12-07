@@ -36,7 +36,7 @@ Commands:
   head   [<svc>] [-n N]       First N lines (default: all, -n 50)
   grep   <pattern> [<svc>]    Search across log files
 
-Service names match zsvc identifiers: llama embed otel o2 colima nginx
+Service names match zsvc identifiers: llama embed otel jaeger colima nginx
   postgres redis worker — or any registered alias.
 Use "all" or omit the service to target every registered log source.
 

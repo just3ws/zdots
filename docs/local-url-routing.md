@@ -29,7 +29,7 @@ changes to it must be reconciled with those owners and validated through
 | Host(s) | Purpose / owner | Backend / request route | LAN hostname |
 |---------|-----------------|-------------------------|--------------|
 | `llama.localhost`, `embed.localhost` | Local inference / zdots | llama :11500; embeddings :11501 | Candidate `llama.lan.just3ws.com`, `embed.lan.just3ws.com`; not routed yet |
-| `jaeger.localhost` | Observability / zdots | Bare-metal Jaeger v2 :16686 (`jaeger-ctl` / `com.zdots.jaeger`; OpenObserve `o2.localhost` retired) | Candidate `jaeger.lan.just3ws.com`; not routed yet |
+| `jaeger.localhost` | Observability / zdots | Bare-metal Jaeger v2 :16686 (`jaeger-ctl` / `com.zdots.jaeger`) | Candidate `jaeger.lan.just3ws.com`; not routed yet |
 | `zdots.localhost` | zdots status console | statusd :11600 | Candidate `zdots.lan.just3ws.com`; not routed yet |
 | `lan.just3ws.com` | Trusted-LAN System Atlas; root opens `/map`, only `/map` and `/map.json` are served | statusd :11600, sanitized routes only | Active |
 | `gemstash.localhost` | RubyGems cache / zdots | Gemstash :9292 | Candidate `gemstash.lan.just3ws.com`; not routed yet |
@@ -37,7 +37,7 @@ changes to it must be reconciled with those owners and validated through
 | `nogon.localhost`, `www.nogon.localhost` | Nogon search / project | `/` static UI; search/API routes → Nogon :4433 | Candidate `nogon.lan.just3ws.com`; not routed yet |
 | `www.just3ws.localhost`, `just3ws.localhost` | just3ws portfolio / project | `/` static Jekyll site; bare name redirects to `www` (live streaming moved to `media-pipeline.localhost`) | Active `www.lan.just3ws.com` |
 | `phalanxduel.localhost`, `play.phalanxduel.localhost`, `admin.phalanxduel.localhost` | Phalanx Duel / project | game :5173; admin :3103; demo :3333; telemetry :4318 / :5080 | Active project-owned `lan.phalanxduel.com`, `www.lan.phalanxduel.com`, `play.lan.phalanxduel.com`, `admin.lan.phalanxduel.com` |
-| `observability.lan.phalanxduel.com` | Phalanx Duel observability gateway | `/jaeger/` → Jaeger :16686 (OpenObserve retired) | Active project-owned route |
+| `observability.lan.phalanxduel.com` | Phalanx Duel observability gateway | `/jaeger/` → Jaeger :16686; `/` redirects to `/jaeger/` | Active project-owned route |
 
 The hostname families are intentionally split by ownership. Shared system
 applications use `*.localhost` locally and candidate single-label

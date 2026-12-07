@@ -122,7 +122,7 @@ flowchart TB
 | Audio | `whisper-ctl` / whisper.cpp | Preferred local transcription engine; invoked by media workflows as needed |
 | Knowledge | `zdots-brain` / Context Engine | PostgreSQL database `my`; Markdown sources remain authoritative; use `zdots_ro` for safe ad-hoc queries |
 | Async work | `zdots-worker` | Drains the `my` job queue |
-| Telemetry | OTel collector → OpenObserve | Collector accepts OTLP on `4318`; OpenObserve stores and queries telemetry on `5080` |
+| Telemetry | OTel collector → Jaeger + local files | Collector accepts OTLP on `4318`; sends traces to Jaeger and writes rotated files under `~/.local/state/zsh` |
 | Trace inspection | Jaeger | Local trace UI on `16686` |
 | Local search | Nogon / `nogon-sync` | Local search index over selected source material; distinct from the PostgreSQL Knowledge Layer |
 | Native packages | Homebrew / `Brewfile*` | Declares native formulae and casks; see [Key Tools Reference](tooling.md) |
@@ -154,7 +154,7 @@ flowchart LR
     Shell[Shell activity] --> Trace[OTel collector]
     MP --> Trace
     API --> Trace
-    Trace --> Store[OpenObserve]
+    Trace --> Store[Jaeger + rotated files]
 ```
 
 | Data | Authority / retention rule |
@@ -163,7 +163,7 @@ flowchart LR
 | Database access | `zdots_ro` is for SELECT-only exploration; app writes use the documented application boundary; migrations use the migration identity |
 | Ingest source files | Durable source material; hygiene reports age but does not delete it |
 | Transcription | whisper.cpp is the chosen engine; preserve original camera/media files and treat Drive cache internals as managed by File Provider |
-| Telemetry | Local collection; OpenObserve home retention is three days; inspect ingest volume before changing retention |
+| Telemetry | Local collection; Jaeger keeps traces in memory; collector files rotate at 10 MB with three backups; inspect ingest volume before changing either |
 | AI boundary | Local inference by default; PHI Scrubber and locality gates apply before inference |
 | Archives | `/Volumes/Dock_1TB/zdots-archive` holds private local archives and provenance; never commit or upload it |
 
@@ -296,7 +296,7 @@ runtime selection. Sources: [Ruby stable releases](https://www.ruby-lang.org/en/
 - [local URL routing](local-url-routing.md)
 - [local AI and knowledge boundaries](local-ai.md)
 - [media ingestion pipeline](ingest-media-pipeline.md)
-- [OpenObserve retention and operations](openobserve.md)
+- [OTel Collector and Jaeger](otel-collector-guide.md)
 - [platform repo synchronization](agents/platform-sync.md)
 - Context Engine schema map: `~/my/context-engine/docs/architecture/system-map.md`
 - Hallway schema map: `~/github.com/just3ws/hallway/docs/architecture/system-map.md`

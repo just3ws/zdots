@@ -11,7 +11,6 @@ module Zdots
     def self.embed_endpoint: () -> String?
     def self.otlp_endpoint: () -> String?
     def self.jaeger_endpoint: () -> String?
-    def self.o2_endpoint: () -> String?
     def self.database_url_default: () -> String?
 
     private

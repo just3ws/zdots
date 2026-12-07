@@ -36,7 +36,7 @@ func TestRoutesAndBacklog404(t *testing.T) {
 	t.Setenv("ZDOTS_NO_OTEL", "1")
 	t.Setenv("ZDOTS_AI_PORT", "59981")
 	t.Setenv("ZDOTS_EMBED_PORT", "59982")
-	t.Setenv("ZDOTS_O2_PORT", "59983")
+	t.Setenv("ZDOTS_JAEGER_UI_PORT", "59983")
 	t.Setenv("ZDOTS_REDIS_PORT", "59984")
 
 	env, err := newServerEnv()

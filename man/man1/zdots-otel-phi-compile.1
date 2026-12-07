@@ -10,7 +10,7 @@ the single pattern registry (etc/phi-patterns.yaml).
 
 This is the "scrub at the edge" cornerstone: rather than re-scrubbing telemetry
 every time a session reads it back, the collector masks/drops sensitive values
-on the way INTO OpenObserve, so the intelligence layer reads already-clean data.
+on the way INTO storage, so the intelligence layer reads already-clean data.
 Per AGENTS.md §10 the collector must never hand-author patterns — it is a
 compiled consumer of the registry, exactly like phi_scrubber.bash/.rb.
 

@@ -86,10 +86,10 @@ Defines the `llama-server` startup flags and model profiles.
 ### OTel Collector (`etc/otel-collector.yaml`)
 Defines the telemetry pipeline (receivers, processors, exporters).
 
-### OpenObserve
-Native observability backend (logs/metrics/traces) configured in
-`bin/openobserve-ctl`; no compose file. See [openobserve](openobserve.md). The
-containerized LGTM stack and its compose file were removed when LGTM was retired (Z-134).
+### Jaeger (`etc/jaeger.yaml`)
+Native Jaeger v2 trace backend, managed by `bin/jaeger-ctl` (`zsvc jaeger`). It
+receives OTLP traces from the collector on `127.0.0.1:14317` and serves the UI on
+`127.0.0.1:16686`. See [OTel Collector guide](otel-collector-guide.md).
 
 ## 3. Secrets
 

@@ -44,7 +44,6 @@ _svc_map "llama|OpenAI-compatible chat completions, local inference only|openai-
 _svc_map "embed|Text embeddings for vector search|openai-embeddings|none (loopback-trusted)|/health|curl -s http://127.0.0.1:11501/v1/embeddings -d '{\"model\":\"local\",\"input\":\"hi\"}'||docs/llama-cpp.md"
 _svc_map "otel|OTLP ingestion for traces/metrics/logs|otlp-http|none (loopback-trusted)|(health subcommand)|curl -s -H 'Content-Type: application/json' http://127.0.0.1:4318/v1/traces -d '{\"resourceSpans\":[]}'||docs/otel-collector-guide.md"
 _svc_map "jaeger|Distributed trace storage and query UI|http|none (loopback-trusted)|/|curl -s http://127.0.0.1:16686/api/services|otel|docs/otel-collector-guide.md"
-_svc_map "o2|Trace/log/metric storage and query UI|http+sql|root creds via openobserve-ctl creds|/healthz|curl -s http://127.0.0.1:5080/healthz||otel|docs/openobserve.md"
 _svc_map "colima|Docker/container runtime VM|docker-socket|none (local user)|colima status|DOCKER_HOST=\"unix://\$(colima-status socket)\" docker ps||"
 _svc_map_db="${ZDOTS_DATABASE_URL:-postgresql://zdots_rw@/my}"
 _svc_map_db="${_svc_map_db##*/}"

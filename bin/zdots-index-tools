@@ -210,7 +210,7 @@ zsvc stop   <svc>
 zsvc restart <svc>
 zsvc reload <svc>    # SIGHUP (config reload without full restart)
 ```
-Services: `llama`, `embed`, `otel`, `o2`, `colima`
+Services: `llama`, `embed`, `otel`, `jaeger`, `colima`
 Aliases: `ai`=llama, `telemetry`=otel, `vm`=colima
 
 **Check which services are running**
@@ -363,7 +363,7 @@ visidata ~/.local/state/zdots/history.sqlite3    # pivot / analyze
 **Check runtime errors**
 ```
 jaeger-ctl                             # bare-metal Jaeger v2 trace UI
-zsvc logs o2                           # tail OpenObserve directly
+zsvc logs jaeger                       # tail the Jaeger log
 ```
 
 **Inspect the AI analytics buffer**
@@ -467,7 +467,7 @@ main() {
   fi
 
   if ! zdots-ctx status > /dev/null 2>&1; then
-    _warn "context engine unavailable — skipping (run 'zsvc start o2' or check zdots-doctor)"
+    _warn "context engine unavailable — skipping (run 'zsvc start postgres' or check zdots-doctor)"
     exit 0
   fi
 

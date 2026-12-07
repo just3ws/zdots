@@ -178,7 +178,7 @@ module Zdots
       end
 
       # Z-229: without this the tracer provider is the no-op API default and
-      # every job.perform span (incl. failures) silently evaporates — O2 blind.
+      # every job.perform span (incl. failures) silently evaporates and Jaeger never sees it.
       Zdots.init_otel("zdots-worker")
 
       puts "zdots-brain: starting worker..."

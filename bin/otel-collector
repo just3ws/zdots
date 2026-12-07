@@ -189,7 +189,7 @@ cmd_install() {
 
   if [ "$OS" = "darwin" ]; then
     # launchd runs THIS script's `serve` verb (not the binary directly) so the
-    # OpenObserve OTLP credential is loaded from Keychain at boot, never embedded.
+    # bind check and the compiled-config guard run at every boot.
     # ZDOTDIR must be embedded too — serve sources lib/*.bash via ${ZDOTDIR},
     # and under launchd $(pwd) is "/" (→ //lib/... not found, crash loop).
     ZDOTS_SVC_ENV_KEYS="HOME ZDOTDIR" \

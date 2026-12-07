@@ -2,7 +2,7 @@
 # bin/otel-smoke — exercise the full OpenTelemetry pipeline end to end.
 #
 # Emits one coherent, trace-correlated scenario covering all three OTel pillars
-# to the local collector (:4318), which forwards to OpenObserve:
+# to the local collector (:4318): traces go to Jaeger, logs and metrics to files.
 #
 #   TRACES   a multi-span "GET /checkout" trace: auth → db → cache → payment,
 #            with span attributes, span events, an error span, and a span link.
@@ -14,11 +14,11 @@
 #
 # Usage:
 #   otel-smoke                 # send one scenario (service=zdots-smoke)
-#   otel-smoke --verify        # send, then confirm it landed in OpenObserve
+#   otel-smoke --verify        # send, then confirm it landed in Jaeger and logs
 #   otel-smoke --service NAME  # custom service.name
 #   otel-smoke --endpoint URL  # collector OTLP HTTP base (default :4318)
 #
-# Exit 0 on success (and, with --verify, when the data is found in OpenObserve).
+# Exit 0 on success (and, with --verify, when Jaeger and the log file hold it).
 
 set -euo pipefail
 trap '' PIPE
@@ -26,7 +26,9 @@ trap '' PIPE
 ENDPOINT="${ZDOTS_OTEL_ENDPOINT:-http://127.0.0.1:4318}"
 SERVICE="zdots-smoke"
 VERIFY=0
-O2_API="${ZDOTS_O2_ENDPOINT:-http://127.0.0.1:5080}/api/default"
+JAEGER="${ZDOTS_JAEGER_ENDPOINT:-http://127.0.0.1:16686}"
+# The collector's file/logs exporter path (etc/otel-collector.yaml).
+LOGS_FILE="${HOME}/.local/state/zsh/collector-logs.json"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -115,25 +117,17 @@ printf 'otel-smoke: sent all 3 pillars (trace %s)\n' "$trace_id" >&2
 
 [ "$VERIFY" -eq 0 ] && exit 0
 
-# ── VERIFY in OpenObserve (Keychain auth) ────────────────────────────────────
-printf 'otel-smoke: verifying in OpenObserve...\n' >&2
-pw="$(/usr/bin/security find-generic-password -s zdots -a ZDOTS_O2_ROOT_PASSWORD -w 2>/dev/null || true)"
-[ -n "$pw" ] || { printf 'otel-smoke: no O2 Keychain password — cannot verify\n' >&2; exit 1; }
-auth="$(printf '%s' "root@zdots.local:${pw}" | base64 | tr -d '\n')"
+# ── VERIFY: spans in Jaeger, correlated logs in the collector's log file ─────
+printf 'otel-smoke: verifying in Jaeger (%s) and %s...\n' "$JAEGER" "$LOGS_FILE" >&2
+command -v jq >/dev/null 2>&1 || { printf 'otel-smoke: jq is required for --verify\n' >&2; exit 1; }
 sleep 4
-start=$(( ($(date +%s) - 1800) * 1000000 )); end=$(( ($(date +%s) + 120) * 1000000 ))
-_count() { # _count <type> <stream> <where>
-  curl -s -m8 -H "Authorization: Basic $auth" -H 'content-type: application/json' \
-    "${O2_API}/_search?type=$1" \
-    -d "{\"query\":{\"sql\":\"SELECT * FROM \\\"$2\\\" WHERE $3\",\"start_time\":$start,\"end_time\":$end,\"size\":50}}" \
-    | python3 -c "import sys,json;print(json.load(sys.stdin).get('total',0))" 2>/dev/null || echo 0
-}
-logs_n=$(_count logs default "trace_id = '$trace_id'")
-[ "${logs_n:-0}" = 0 ] && logs_n=$(_count logs default "str_match(body, 'checkout')")
-traces_n=$(_count traces default "trace_id = '$trace_id'")
-printf 'otel-smoke: OpenObserve — logs=%s traces=%s (trace %s)\n' "$logs_n" "$traces_n" "$trace_id" >&2
-if [ "${logs_n:-0}" -gt 0 ] && [ "${traces_n:-0}" -gt 0 ]; then
-  printf 'otel-smoke: OK — logs + traces correlated by trace_id in OpenObserve\n' >&2
+spans_n=$(curl -s -m8 "${JAEGER}/api/v3/traces/${trace_id}" \
+  | jq '[.result.resourceSpans[]?.scopeSpans[]?.spans[]?] | length' 2>/dev/null || echo 0)
+logs_n=0
+[ -f "$LOGS_FILE" ] && logs_n=$(grep -c "$trace_id" "$LOGS_FILE" || true)
+printf 'otel-smoke: spans=%s log-lines=%s (trace %s)\n' "${spans_n:-0}" "${logs_n:-0}" "$trace_id" >&2
+if [ "${spans_n:-0}" -gt 0 ] && [ "${logs_n:-0}" -gt 0 ]; then
+  printf 'otel-smoke: OK — trace in Jaeger and correlated logs in the log file\n' >&2
   exit 0
 fi
 printf 'otel-smoke: FAIL — expected logs and traces for trace %s\n' "$trace_id" >&2

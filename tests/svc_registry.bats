@@ -13,7 +13,7 @@ setup() {
 # ── Alias resolution ────────────────────────────────────────────────────────
 
 @test "registry: resolves canonical names to themselves" {
-  for s in llama embed otel o2 colima nginx postgres redis worker ctx; do
+  for s in llama embed otel jaeger colima nginx postgres redis worker ctx; do
     run zdots_svc_resolve "$s"
     [ "$status" -eq 0 ]
     [ "$output" = "$s" ]
@@ -42,8 +42,16 @@ setup() {
 @test "registry: managed list is the eleven zsvc-controllable services in order" {
   run zdots_svc_managed
   [ "$status" -eq 0 ]
-  expected=$'llama\nembed\notel\njaeger\no2\ncolima\nnginx\npostgres\nredis\nworker\nstatus\ngemstash'
+  expected=$'llama\nembed\notel\njaeger\ncolima\nnginx\npostgres\nredis\nworker\nstatus\ngemstash'
   [ "$output" = "$expected" ]
+}
+
+@test "registry: retired OpenObserve (o2) is not registered" {
+  run zdots_svc_resolve o2
+  [ "$status" -ne 0 ]
+  run zdots_svc_resolve openobserve
+  [ "$status" -ne 0 ]
+  ! declare -F zdots_probe_o2 >/dev/null
 }
 
 @test "registry: health-only services are not in the managed list" {
@@ -71,7 +79,7 @@ setup() {
   [ "$(zdots_svc_tier postgres)" = core ]
   [ "$(zdots_svc_tier llama)" = core ]
   [ "$(zdots_svc_tier otel)" = services ]
-  [ "$(zdots_svc_tier o2)" = services ]
+  [ "$(zdots_svc_tier jaeger)" = services ]
   [ "$(zdots_svc_tier nginx)" = ingress ]
   [ "$(zdots_svc_tier colima)" = optional ]
 }
@@ -80,7 +88,7 @@ setup() {
   zdots_svc_state() { printf 'not-registered\t-'; }
   [ "$(zdots_svc_health_policy nginx)" = optional ]
   [ "$(zdots_svc_health_policy otel)" = optional ]
-  [ "$(zdots_svc_health_policy o2)" = optional ]
+  [ "$(zdots_svc_health_policy jaeger)" = optional ]
   [ "$(zdots_svc_health_policy redis)" = optional ]
   # Core required services remain required even if not-registered
   [ "$(zdots_svc_health_policy postgres)" = required ]
@@ -91,7 +99,7 @@ setup() {
   zdots_svc_state() { printf 'running\t1234'; }
   [ "$(zdots_svc_health_policy nginx)" = required ]
   [ "$(zdots_svc_health_policy otel)" = required ]
-  [ "$(zdots_svc_health_policy o2)" = required ]
+  [ "$(zdots_svc_health_policy jaeger)" = required ]
   [ "$(zdots_svc_health_policy redis)" = required ]
 }
 

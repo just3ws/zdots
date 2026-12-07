@@ -41,10 +41,6 @@ module Zdots
         get("ZDOTS_JAEGER_ENDPOINT", "http://#{get('ZDOTS_JAEGER_HOST', '127.0.0.1')}:#{get('ZDOTS_JAEGER_UI_PORT', '16686')}")
       end
 
-      def o2_endpoint
-        get("ZDOTS_O2_ENDPOINT", "http://#{get('ZDOTS_O2_HOST', '127.0.0.1')}:#{get('ZDOTS_O2_PORT', '5080')}")
-      end
-
       def database_url_default
         get("ZDOTS_DATABASE_URL", "postgresql://zdots_rw@/my")
       end

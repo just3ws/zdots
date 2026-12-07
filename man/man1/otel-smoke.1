@@ -8,7 +8,7 @@ See OPTIONS below (generated from \fBotel-smoke --help\fR).
 bin/otel-smoke — exercise the full OpenTelemetry pipeline end to end.
 
 Emits one coherent, trace-correlated scenario covering all three OTel pillars
-to the local collector (:4318), which forwards to OpenObserve:
+to the local collector (:4318): traces go to Jaeger, logs and metrics to files.
 
   TRACES   a multi-span "GET /checkout" trace: auth → db → cache → payment,
            with span attributes, span events, an error span, and a span link.
@@ -20,11 +20,11 @@ to the local collector (:4318), which forwards to OpenObserve:
 
 Usage:
   otel-smoke                 # send one scenario (service=zdots-smoke)
-  otel-smoke --verify        # send, then confirm it landed in OpenObserve
+  otel-smoke --verify        # send, then confirm it landed in Jaeger and logs
   otel-smoke --service NAME  # custom service.name
   otel-smoke --endpoint URL  # collector OTLP HTTP base (default :4318)
 
-Exit 0 on success (and, with --verify, when the data is found in OpenObserve).
+Exit 0 on success (and, with --verify, when Jaeger and the log file hold it).
 .fi
 .SH SEE ALSO
 agent-guide(1), zdots-doctor(1)

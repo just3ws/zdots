@@ -42,7 +42,7 @@ flowchart TB
     operator["operator / agent"] --> ctl["zdots-ctl\nplatform orchestrator"]
     operator --> zsvc["zsvc\nper-service control"]
 
-    ctl --> o2ctl["openobserve-ctl\nobservability backend"]
+    ctl --> jaegerctl["jaeger-ctl\ntrace backend"]
     ctl --> otelctl["otel-collector\nhost collector"]
     ctl --> llamactl["llama-ctl\nAI + embed"]
     ctl --> brain["zdots-ctx status\nBrain readiness"]
@@ -50,13 +50,13 @@ flowchart TB
 
     zsvc --> llamactl
     zsvc --> otelctl
-    zsvc --> o2ctl
+    zsvc --> jaegerctl
     zsvc --> nginxctl["nginx-ctl\nroot LaunchDaemon"]
     zsvc --> pglaunch["launchctl\npostgresql@18"]
     zsvc --> redislaunch["launchctl\nredis"]
 
-    o2ctl --> o2["OpenObserve\nlogs/metrics/traces (:5080)"]
-    otelctl --> o2
+    jaegerctl --> jaeger["Jaeger v2\ntraces + UI (:16686)"]
+    otelctl --> jaeger
 
     subgraph LlamaCtl[bin/llama-ctl]
         LlamaServer[server]
@@ -81,15 +81,15 @@ flowchart TB
 sequenceDiagram
     participant Op as Operator
     participant Ctl as zdots-ctl
-    participant O2 as openobserve-ctl
+    participant Jaeger as jaeger-ctl
     participant OTel as otel-collector
     participant AI as llama-ctl
     participant Brain as zdots-ctx
     participant Cache as Redis
 
     Op->>Ctl: zdots-ctl up
-    Ctl->>O2: start if /healthz fails
-    O2-->>Ctl: :5080/healthz
+    Ctl->>Jaeger: start if the UI does not answer
+    Jaeger-->>Ctl: :16686 reachable
     Ctl->>OTel: start if OTLP health fails
     OTel-->>Ctl: :4318 reachable
     Ctl->>AI: start llama-server
@@ -110,7 +110,7 @@ sequenceDiagram
 | `llama-server` | `llama-ctl server` | user LaunchAgent `com.zdots.llama-server` | `GET :11500/health` | `~/.local/state/zsh/llama-server.log` |
 | `llama-embed` | `llama-ctl embed` | user LaunchAgent `com.zdots.llama-embed` | `GET :11501/health` | `~/.local/state/zsh/llama-embed.log` |
 | `otel-collector` | `otel-collector` / `zsvc otel` | user LaunchAgent `com.zdots.otel-collector` | OTLP HTTP `:4318` | `~/.local/state/zsh/otel-collector.log` |
-| `o2` (OpenObserve) | `openobserve-ctl` / `zsvc o2` | user LaunchAgent `com.zdots.openobserve` | `:5080/healthz` | `~/.local/state/zsh/openobserve.log` |
+| `jaeger` (Jaeger v2) | `jaeger-ctl` / `zsvc jaeger` | user LaunchAgent `com.zdots.jaeger` | `GET :16686/` | `~/.local/state/zsh/jaeger.log` |
 | `colima` | `colima` / `zsvc colima` | Colima VM state (optional; container workloads) | `colima status` | `colima logs` |
 | `nginx` | `nginx-ctl` / `zsvc status nginx` | root LaunchDaemon `sh.brew.nginx`¹ | `:80` listener and host probes | Homebrew nginx logs |
 | `postgresql@<V>` | `zsvc postgres` | user LaunchAgent `sh.brew.postgresql@<V>`¹ | `pg_isready` and `zdots-ctx status` | Homebrew Postgres log |
@@ -144,9 +144,9 @@ Usage: `bin/llama-ctl`
 Environment variables (optional via `ZDOTS_SVC_ENV_KEYS`):
 - `HOME ZDOTDIR ZDOTS_AI_PROFILE ZDOTS_AI_MODELS_DIR`
 
-### Pattern 2: Script-based (openobserve-ctl, otel-collector)
+### Pattern 2: Script-based (jaeger-ctl, otel-collector)
 
-Service is a wrapper script that performs setup (credentials, config compilation) 
+Service is a wrapper script that performs setup (bind checks, config compilation)
 before exec'ing the binary.
 
 ```bash
@@ -155,11 +155,11 @@ ZDOTS_SVC_ENV_KEYS="HOME ZDOTDIR" \
   zdots_svc_launchd_register "$PLIST_LABEL" "$PLIST_FILE" "$SELF" "$LOG_FILE" "serve"
 ```
 
-Usage: `bin/openobserve-ctl`, `bin/otel-collector`
+Usage: `bin/jaeger-ctl`, `bin/otel-collector`
 - Downloads/verifies binary (with sha256 pinning or version checks)
 - Registers the *script itself* with the `serve` verb as the launchd target
 - The `cmd_serve()` function:
-  - Loads credentials from Keychain (never in the plist)
+  - Checks the bind address and that the config is present
   - Compiles or validates config
   - Sets environment variables
   - `exec`s the binary with the prepared config
@@ -173,9 +173,9 @@ Environment variables (optional via `ZDOTS_SVC_ENV_KEYS`):
 | Aspect | Binary-based | Script-based |
 |---|---|---|
 | **Complexity** | Config is in YAML or metadata; simple args | Needs setup: creds, compilation, env setup |
-| **Example** | llama-server (reads config flags) | openobserve-ctl (Keychain + telemetry config) |
+| **Example** | llama-server (reads config flags) | otel-collector (compiled PHI scrub config) |
 | **Binary source** | Homebrew formula | Custom download + sha256 verify |
-| **Credentials** | In config file or metadata | In Keychain, loaded by wrapper at boot |
+| **Credentials** | In config file or metadata | In Keychain when needed, loaded by wrapper at boot |
 | **New service?** | Start here | Graduate here if setup is needed |
 
 ### Adding a new service

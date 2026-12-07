@@ -230,7 +230,7 @@ func cmdUp(c cfg, tr *otel.Tracer, parent *otel.Span) int {
 	section("Bringing platform up")
 	appendTraceLog(c.xdgState, "platform_up", "start")
 
-	// 1. Jaeger (active tracing backend; OpenObserve retired)
+	// 1. Jaeger (active tracing backend)
 	if httpOK(c.jaegerEndpoint+"/", 2*time.Second) {
 		ok("Jaeger already up")
 	} else if svcRegistered(c, "com.zdots.jaeger") {

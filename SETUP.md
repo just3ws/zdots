@@ -95,7 +95,7 @@ To verify: `curl -sk https://llama.localhost/health | head -1` (after local AI i
 
 ### 2. Local service hostnames
 
-Every local vhost (`llama.localhost` / `embed.localhost` / `o2.localhost` /
+Every local vhost (`llama.localhost` / `embed.localhost` / `jaeger.localhost` /
 `zdots.localhost` / `gemstash.localhost` / `my.localhost`) needs **no
 `/etc/hosts` entry** — `.localhost` is IANA-reserved (RFC 6761) and every OS
 resolver hard-wires it to loopback unconditionally (decision-011/Z-205). There

@@ -18,6 +18,11 @@ setup() {
   done
 }
 
+@test "svc-map: retired OpenObserve (o2) has no map entry" {
+  run zdots_svc_purpose o2
+  [ -z "$output" ]
+}
+
 @test "svc-map: depends_on only references known canonical services" {
   local s dep
   for s in $(zdots_svc_managed) ctx; do

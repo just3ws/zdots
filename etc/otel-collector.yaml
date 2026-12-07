@@ -169,7 +169,7 @@ processors:
           enabled: true
 
   # Stamp service.name onto filelog-sourced log records so they group under the
-  # same service as the app's OTLP traces in O2. The tenant's real name is
+  # same service as the app's OTLP traces. The tenant's real name is
   # stamped at compile time from $ZDOTS_WORK_EXT/otel.d app_service_name (Z-262);
   # per-record tenant attributes stay dynamic — do not hardcode values here.
   resource/applogs:
@@ -190,8 +190,8 @@ connectors:
       - name: job.status
       - name: pv.stage
       - name: pv.outcome
-    # Volume controls (Z-156): the duration_bucket series was ~60% of the O2
-    # store at ~2 GB/day. Exemplars attached trace IDs to every histogram point
+    # Volume controls (Z-156): the duration_bucket series was ~60% of stored
+    # telemetry at ~2 GB/day. Exemplars attached trace IDs to every histogram point
     # (the dominant multiplier); query traces directly instead. A 60s flush
     # cuts data points ~12x vs 5s — 1-min RED resolution is ample for a dev box.
     exemplars:
