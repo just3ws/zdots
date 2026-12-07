@@ -36,7 +36,7 @@ _known_gap() {
     docker-reclaim
     history-analyze
     history-import
-    hister-sync
+    nogon-sync
     llama-caps
     llama-ctl
     local-ci
@@ -180,7 +180,7 @@ _known_gap() {
   # Canonical set of explicitly tested commands (mirrors the --help test above).
   local -a tested=(
     agent-guide ai-query alias-suggest bootstrap capabilities colima-status commit-msg
-    diff-review docker-reclaim gemini-mcp-register hister-sync history-analyze history-import
+    diff-review docker-reclaim gemini-mcp-register nogon-sync history-analyze history-import
     idiot-test jaeger-ctl llama-caps llama-ctl local-ci nginx-ctl nginx-repair otel-collector otel-smoke ruby-audit ruby-audit-batch ruby-audit-diff pi-ctx-brief pi-ctx-hydrate
     pi-ctx-query pi-ctx-status whisper-ctl zdash zdots-ask zdots-ctx zdots-doctor
     zdots-diagrams zdots-endpoints zdots-gh zdots-github-keys zdots-graph-audit zdots-index-tools zdots-keychain zdots-log-analyze zdots-logs zdots-otel-phi-compile zdots-patch-export zdots-pulse zdots-quiz zdots-ruby-default-gems zdots-server-keys zdots-status zdots-ctl zdots-ruby-bump zdots-ruby-clone zdots-update-local zdots-ingest-prepare zdots-ingest-media zdots-backfill-boundaries

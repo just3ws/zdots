@@ -229,37 +229,37 @@
       ]
     },
     {
-      "id": "hister",
-      "label": "Hister",
+      "id": "nogon",
+      "label": "Nogon",
       "kind": "app",
       "area": "On-demand applications",
       "x": 37,
       "y": 70,
-      "owner": "zdots + Hister",
-      "process": "Hister backend",
+      "owner": "zdots + Nogon",
+      "process": "Nogon backend",
       "port": "4433",
       "manager": "Homebrew service",
-      "href": "https://hister.localhost",
+      "href": "https://nogon.localhost",
       "description": "Local search service with a static browser surface served by nginx.",
       "hosts": [
-        "hister.localhost",
-        "www.hister.localhost"
+        "nogon.localhost",
+        "www.nogon.localhost"
       ],
       "signal": "Run zdots-endpoints to probe the configured route and upstream.",
       "lan_alias_candidates": [
-        "hister.lan.just3ws.com"
+        "nogon.lan.just3ws.com"
       ],
       "routes": [
         {
           "path": "/",
           "target": "nginx static files",
-          "host": "hister.localhost",
+          "host": "nogon.localhost",
           "note": "Landing page"
         },
         {
           "path": "/search · /suggest · /api/*",
           "target": "127.0.0.1:4433",
-          "host": "hister.localhost",
+          "host": "nogon.localhost",
           "note": "Search backend and application assets"
         }
       ]
@@ -647,7 +647,7 @@
     },
     {
       "from": "nginx",
-      "to": "hister",
+      "to": "nogon",
       "label": "localhost route"
     },
     {
