@@ -77,3 +77,40 @@ func TestCheckLogRotatePlistContract(t *testing.T) {
 		t.Fatalf("expected 1 fail for unrendered __HOME__ placeholder, got fail=%d", s.fail)
 	}
 }
+
+func TestCheckSkillsSyncContract(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sync := filepath.Join(bin, "zdots-skills-sync")
+	write := func(body string) {
+		if err := os.WriteFile(sync, []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(`[ "$1" = --check ] || exit 9; exit 0`)
+	s := &sectionResult{title: "test"}
+	checkSkillsSyncContract(s, dir)
+	if s.pass != 1 || s.warn != 0 || s.fail != 0 {
+		t.Fatalf("in sync: expected 1 pass, got pass=%d warn=%d fail=%d", s.pass, s.warn, s.fail)
+	}
+
+	write(`echo "[/repo] drift=2"; exit 1`)
+	s2 := &sectionResult{title: "test"}
+	checkSkillsSyncContract(s2, dir)
+	if s2.warn != 1 || s2.pass != 0 {
+		t.Fatalf("drift: expected 1 warn, got pass=%d warn=%d fail=%d", s2.pass, s2.warn, s2.fail)
+	}
+
+	if err := os.Remove(sync); err != nil {
+		t.Fatal(err)
+	}
+	s3 := &sectionResult{title: "test"}
+	checkSkillsSyncContract(s3, dir)
+	if s3.warn != 1 {
+		t.Fatalf("missing tool: expected 1 warn, got pass=%d warn=%d fail=%d", s3.pass, s3.warn, s3.fail)
+	}
+}

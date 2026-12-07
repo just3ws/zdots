@@ -89,6 +89,7 @@ func checkLocalContracts(cfg envConfig) *sectionResult {
 	checkAdotsProfileContract(s, xdgConfig)
 	checkZdotsLocalContract(s, cfg.zdotdir)
 	checkGitLocalContract(s, xdgConfig)
+	checkSkillsSyncContract(s, cfg.zdotdir)
 	if runtime.GOOS == "darwin" {
 		checkITermContract(s, cfg.home)
 		checkLogRotatePlistContract(s, cfg.home)
@@ -170,6 +171,24 @@ func checkGitLocalContract(s *sectionResult, xdgConfig string) {
 			s.passLine(fmt.Sprintf("git/%s  valid", name))
 		}
 	}
+}
+
+// checkSkillsSyncContract reports skills that haven't reached the system repos,
+// or .claude/skills links Claude Code needs to see them. It only reads; the
+// sync itself is the operator's.
+func checkSkillsSyncContract(s *sectionResult, zdotdir string) {
+	sync := filepath.Join(zdotdir, "bin", "zdots-skills-sync")
+	if !lcIsFile(sync) {
+		s.warnLine("skills sync    zdots-skills-sync not found")
+		return
+	}
+	out, rc := lcRun(20*time.Second, sync, "--check")
+	if rc != 0 {
+		s.warnLine("skills sync    drift: " + strings.Join(strings.Fields(strings.TrimSpace(string(out))), " "))
+		s.fix("zdots-skills-sync  # links .agents skills into each repo's .claude/skills")
+		return
+	}
+	s.passLine("skills sync    every repo has the canonical skills and Claude links")
 }
 
 func checkITermContract(s *sectionResult, home string) {

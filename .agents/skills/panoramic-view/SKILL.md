@@ -9,6 +9,22 @@ Panoramic View is permanent process instrumentation. The synthetic tracer is
 its control test, not a separate measurement path. Ordinary eligible runs emit
 the same versioned evidence envelope.
 
+This skill is the one source for Panoramic View. AGENTS.md only points here.
+
+## Check It Can Run Here
+
+Panoramic evidence lives in media-pipeline and Context Engine. Before anything
+else, check the machine has them:
+
+```zsh
+command -v mp
+```
+
+When `mp` isn't found, say so in one line and stop. Don't install
+media-pipeline, start Context Engine, or reach for another data source to stand
+in for it. A machine without them (a work profile, a fresh install) has no
+Panoramic evidence to read.
+
 ## Read workflow evidence
 
 - `mp panoramic runs [limit]` lists run, journey, workflow, contract, and run class.
@@ -56,3 +72,22 @@ delivery is not configured; active Alert state is visible in the dashboard.
 
 Never place journey/run/source identifiers, titles, paths, or transcript data
 in OTel metric labels or Alert labels.
+
+## Lessons From Activation (Z-357)
+
+- **Check the operational run count first.** `mp panoramic calibrate` reports
+  it. While it is 0, there is no baseline: one control run is not a normal
+  range. Don't derive or propose thresholds from control data.
+- **The aggregate endpoint must fail closed.** It loads its bearer token at
+  process start and refuses to start without it. Verify with three requests: no
+  token and a wrong token get 401, the real token gets 200. An endpoint that
+  accepts a wrong token is a finding, not a pass.
+- **Never retry old failed jobs from the dashboard.** A failed job record can
+  be stale: its asset may already be processed. Check the asset's current state
+  first. Don't click Retry or Discard, and don't change job records; report
+  what you found.
+- **Context must survive every async handoff.** If a stage shows no
+  journey/run IDs, look for a handoff that drops them before suspecting the
+  stage itself.
+- **Restart only through the authorized lifecycle** (the launchd jobs), and
+  confirm the route responds afterward.

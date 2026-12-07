@@ -25,7 +25,15 @@ CANONICAL_SKILLS=(
   zoom-out
 )
 
+# Scoped skills go only to the repos they serve, named by folder.
+# panoramic-view: the repos that produce or read Panoramic evidence.
+scoped_skills_for() {
+  case "$(basename "$1")" in
+    media-pipeline|ztranscribe|game) printf '%s\n' panoramic-view ;;
+  esac
+}
 DEFAULT_REPOS=(
+  "$ZDOTDIR"
   "$HOME/.config/nvim"
   "$HOME/github.com/just3ws/ztranscribe"
   "$HOME/github.com/just3ws/media-pipeline"
@@ -123,10 +131,14 @@ for repo in "${target_repos[@]}"; do
     mkdir -p "$repo_skills_dir"
   fi
 
-  for skill in "${CANONICAL_SKILLS[@]}"; do
+  skills=("${CANONICAL_SKILLS[@]}")
+  while IFS= read -r s; do [[ -n "$s" ]] && skills+=("$s"); done < <(scoped_skills_for "$repo")
+  for skill in "${skills[@]}"; do
     src="${CANONICAL_SKILLS_DIR}/${skill}"
     dst="${repo_skills_dir}/${skill}"
     [[ -d "$src" ]] || continue
+    # zdots is the source: nothing to copy onto itself.
+    [[ "$(cd "$src" && pwd -P)" == "$(cd "$(dirname "$dst")" 2>/dev/null && pwd -P)/${skill}" ]] && continue
 
     if ! skill_matches "$src" "$dst"; then
       if [[ "$mode" == "check" ]]; then
@@ -138,6 +150,28 @@ for repo in "${target_repos[@]}"; do
         repo_updated=$((repo_updated + 1))
         synced_count=$((synced_count + 1))
       fi
+    fi
+  done
+
+  # Claude Code reads .claude/skills: link each .agents skill there (relative, so a clone keeps it).
+  # A real folder already there is the repo's own; it's left alone and reported.
+  claude_dir="${repo}/.claude/skills"
+  for skill_dir in "$repo_skills_dir"/*/; do
+    [[ -d "$skill_dir" ]] || continue
+    skill="$(basename "$skill_dir")"
+    link="${claude_dir}/${skill}" want="../../.agents/skills/${skill}"
+    [[ -L "$link" && "$(readlink "$link")" == "$want" ]] && continue
+    if [[ -e "$link" && ! -L "$link" ]]; then
+      printf '[%s] conflict: .claude/skills/%s is a real folder; left alone\n' "$repo" "$skill" >&2
+      repo_drift=$((repo_drift + 1)); drift_count=$((drift_count + 1))
+      continue
+    fi
+    if [[ "$mode" == "check" ]]; then
+      repo_drift=$((repo_drift + 1)); drift_count=$((drift_count + 1))
+    else
+      mkdir -p "$claude_dir"
+      ln -sfn "$want" "$link"
+      repo_updated=$((repo_updated + 1)); synced_count=$((synced_count + 1))
     fi
   done
 
