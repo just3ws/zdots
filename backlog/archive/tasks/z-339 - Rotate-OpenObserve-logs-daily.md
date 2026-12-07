@@ -3,8 +3,8 @@ id: Z-339
 title: Rotate OpenObserve logs daily
 status: Done
 assignee: []
-created_date: 2026-09-03 13:31
-updated_date: '2026-10-31T22:44:00Z'
+created_date: '2026-09-03T13:31:00Z'
+updated_date: '2026-12-07T20:57:10Z'
 labels:
   - agent-reported
   - friction
@@ -39,6 +39,8 @@ Resolved storage-hygiene issue. The OpenObserve service log exceeded 100 MB betw
 At investigation, openobserve.log had grown to 164,076,086 bytes since the weekly rotation. Manual log-rotate preserved a gzip archive of 14,467,908 bytes and truncated the active file; OpenObserve remained healthy. Updated com.zdots.log-rotate to daily 03:15. Other configured log files observed were at or below 7.2 MB. launchctl print confirms Hour=3, Minute=15 with no Weekday restriction; installed plist matches tracked source. plutil -lint passed; tests/log_rotate.bats passed 11/11.
 
 Historical report (2026-09-03): `zdots-doctor` warned at 106 MB; manual rotation produced a 9 MB compressed archive. The report estimated roughly 26 MB/day and proposed noisy rejected-span logging as a possible cause. That cause remains unverified; no log content was inspected in this audit.
+
+OpenObserve is retired (Jaeger replaced it); its log rotation no longer applies.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

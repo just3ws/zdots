@@ -1,9 +1,10 @@
 ---
 id: Z-376
 title: '[agent-issue] mcp.json lists a removed o2 server and retired hosts'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07T19:23:28Z'
+updated_date: '2026-12-07T20:57:10Z'
 labels:
   - agent-reported
   - error
@@ -25,3 +26,9 @@ ordinal: 253895
 *Filed via `zdots-issue`. Operator review required before any changes are made.*
 *Do not modify zdots to work around this issue — wait for operator resolution.*
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Fixed in f8a81433: .mcp.json drops the o2 server and the retired my.localhost and o2.localhost hosts; the rest of the OpenObserve references went in the same commit.
+<!-- SECTION:NOTES:END -->
