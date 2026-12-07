@@ -74,7 +74,8 @@ actually work?).
 
 Detailed principles: [Snake in a Can](docs/principles/snake-in-a-can.md),
 [Cook Ding](docs/principles/cook-ding.md),
-[Ponytail](docs/principles/ponytail.md), and the [Zsh Quality
+[Ponytail](docs/principles/ponytail.md), [Gates and
+Waits](docs/principles/gates-and-waits.md), and the [Zsh Quality
 Rubric](docs/zsh-quality-rubric.md).
 
 ## Sole Authorship & No AI Attribution, Anywhere

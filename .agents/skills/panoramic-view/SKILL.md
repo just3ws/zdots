@@ -73,6 +73,23 @@ delivery is not configured; active Alert state is visible in the dashboard.
 Never place journey/run/source identifiers, titles, paths, or transcript data
 in OTel metric labels or Alert labels.
 
+## The Same Model for Work: Gates and Waits
+
+Panoramic View measures workflows the machine runs. The same identities measure
+work that people and agents do together:
+[Gates and Waits](../../../docs/principles/gates-and-waits.md). A work item (a
+pull request, a ticket) is the journey and the join key. Each gate is an owned
+act stamped from a tool result, never an estimate. Wait is the time between
+gates, and runs nest under the gate that made them.
+
+- Read a work item's gates and runs as you'd read a journey: in order, on one
+  time axis, with the wait between them visible.
+- Rank spans by cost, then name whose they are to make cheaper.
+- Keep the cohort rules: no targets from one run, percentiles, sample counts
+  shown.
+- The concept is shared. Each machine's gate files and run records stay on that
+  machine.
+
 ## Lessons From Activation (Z-357)
 
 - **Check the operational run count first.** `mp panoramic calibrate` reports
