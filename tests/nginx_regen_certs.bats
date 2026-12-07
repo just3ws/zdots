@@ -7,6 +7,36 @@ setup() {
   BIN="$REPO_ROOT/libexec/nginx-regen-certs"
 }
 
+fake_prefix() {
+  local prefix="$BATS_TEST_TMPDIR/brew" stub="$BATS_TEST_TMPDIR/stub-bin"
+  mkdir -p "$prefix/etc/nginx/servers" "$stub"
+  printf '#!/usr/bin/env bash\n[[ "$1" == --prefix ]] && printf "%%s\\n" "%s"\n' "$prefix" > "$stub/brew"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$stub/mkcert"
+  chmod +x "$stub/brew" "$stub/mkcert"
+  export PATH="$stub:$PATH"
+  CONF="$prefix/etc/nginx"
+}
+
+@test "a deployed vhost that serves a retired host is disabled, others are kept" {
+  fake_prefix
+  printf 'server {\n  server_name hister.localhost www.hister.localhost;\n}\n' > "$CONF/servers/hister.conf"
+  printf 'server {\n  server_name tenant.localhost;\n}\n' > "$CONF/servers/tenant.conf"
+
+  run "$BIN" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"would disable: servers/hister.conf (serves retired hister.localhost)"* ]]
+  [[ "$output" != *"tenant.conf (serves retired"* ]]
+  [ -f "$CONF/servers/hister.conf" ]
+}
+
+@test "the tracked nogon vhost is deployed and names nogon.localhost" {
+  fake_prefix
+  run "$BIN" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"would sync: servers/nogon.conf"* ]]
+  grep -q 'server_name nogon.localhost;' "$REPO_ROOT/etc/nginx/servers/nogon.conf"
+}
+
 @test "nginx-regen-certs --help lists --prune" {
   run "$BIN" --help
   [ "$status" -eq 0 ]

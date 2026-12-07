@@ -62,6 +62,34 @@ sync_configs() {
   fi
 }
 
+# Hostnames zdots no longer serves (etc/nginx/retired-hosts). A deployed vhost
+# that still names one is disabled, and the name leaves the cert.
+declare -A retired=()
+while IFS= read -r line; do
+  line="${line%%#*}"; line="${line// /}"
+  [[ -n "$line" ]] && retired[$line]=1
+done < <(cat "$ZDOTDIR/etc/nginx/retired-hosts" 2>/dev/null)
+
+# Renamed, not deleted: servers/<file>.conf becomes <file>.conf.disabled, which
+# nginx skips and a person can rename back.
+retire_vhosts() {
+  local conf host name
+  for conf in "$CONF_DIR"/servers/*.conf; do
+    [[ -f "$conf" ]] || continue
+    name="servers/${conf##*/}"
+    for host in $(grep -hoE 'server_name[[:space:]]+[^;]+;' "$conf" | sed -E 's/^server_name[[:space:]]+//; s/;$//'); do
+      [[ -n "${retired[$host]:-}" ]] || continue
+      if $DRY_RUN; then
+        _info "would disable: $name (serves retired $host)"
+      else
+        mv "$conf" "$conf.disabled" || _die "failed to disable $name"
+        _info "disabled: $name (serves retired $host)"
+      fi
+      break
+    done
+  done
+}
+
 usage() {
   cat <<EOF
 Usage: nginx-regen-certs [--dry-run] [--prune]
@@ -69,7 +97,9 @@ Usage: nginx-regen-certs [--dry-run] [--prune]
 Deploy the tracked nginx vhosts to the dir nginx loads, regenerate the local
 mkcert TLS cert so it covers every hostname nginx serves (plus zdots.localhost),
 then validate and graceful-reload nginx. Backs up the old cert and restores it
-if anything fails; deployed-only vhosts are preserved.
+if anything fails; deployed-only vhosts are preserved. A deployed vhost that
+serves a host in etc/nginx/retired-hosts is renamed to .disabled, and that host
+leaves the cert.
 
 Options:
   --dry-run   Show the resolved SAN set and planned actions; change nothing
@@ -104,6 +134,7 @@ fi
 # Deploy tracked vhosts first so a newly added server_name is on disk before
 # we scan for it below.
 sync_configs
+retire_vhosts
 
 # Build the SAN union. Start from the existing cert so no trusted name is lost.
 names=()
@@ -112,6 +143,7 @@ _add() {
   local n
   for n in "$@"; do
     n="${n// /}"
+    [[ -n "${retired[$n]:-}" ]] && continue
     [[ -n "$n" && -z "${seen[$n]:-}" ]] && { seen[$n]=1; names+=("$n"); }
   done
 }
