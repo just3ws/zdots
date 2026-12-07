@@ -34,7 +34,7 @@ changes to it must be reconciled with those owners and validated through
 | `lan.just3ws.com` | Trusted-LAN System Atlas; root opens `/map`, only `/map` and `/map.json` are served | statusd :11600, sanitized routes only | Active |
 | `gemstash.localhost` | RubyGems cache / zdots | Gemstash :9292 | Candidate `gemstash.lan.just3ws.com`; not routed yet |
 | `media-pipeline.localhost`, `pipeline.localhost` | media-pipeline project aliases | `/`, `/live/`, `/cable` → media-pipeline :32000 | Active `media-pipeline.lan.just3ws.com`; `pipeline.lan.just3ws.com` is a candidate |
-| `hister.localhost`, `www.hister.localhost` | Hister search / project | `/` static UI; search/API routes → Hister :4433 | Candidate `hister.lan.just3ws.com`; not routed yet |
+| `nogon.localhost`, `www.nogon.localhost` | Nogon search / project | `/` static UI; search/API routes → Nogon :4433 | Candidate `nogon.lan.just3ws.com`; not routed yet |
 | `www.just3ws.localhost`, `just3ws.localhost` | just3ws portfolio / project | `/` static Jekyll site; bare name redirects to `www` (live streaming moved to `media-pipeline.localhost`) | Active `www.lan.just3ws.com` |
 | `phalanxduel.localhost`, `play.phalanxduel.localhost`, `admin.phalanxduel.localhost` | Phalanx Duel / project | game :5173; admin :3103; demo :3333; telemetry :4318 / :5080 | Active project-owned `lan.phalanxduel.com`, `www.lan.phalanxduel.com`, `play.lan.phalanxduel.com`, `admin.lan.phalanxduel.com` |
 | `observability.lan.phalanxduel.com` | Phalanx Duel observability gateway | `/jaeger/` → Jaeger :16686 (OpenObserve retired) | Active project-owned route |

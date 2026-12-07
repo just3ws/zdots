@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # ---
-# id: hister-sync
-# title: "Hister Search Engine Sync & Ingestion"
+# id: nogon-sync
+# title: "Nogon Search Engine Sync & Ingestion"
 # purpose: Sync and index Software Craftsmanship knowledge corpora and local
-#          web applications into Hister (https://hister.localhost).
-# rationale: Hister powers local search across browsing history, local applications,
+#          web applications into Nogon (https://nogon.localhost).
+# rationale: Nogon powers local search across browsing history, local applications,
 #            and domain-specific cartography corpora. This tool automates sitemap
 #            translation from just3ws.localhost, seeds canonical craftsmanship
 #            manifestos and reading lists, and monitors indexing health.
 # ---
-# bin/hister-sync — manage and index software craftsmanship and platform corpora
+# bin/nogon-sync — manage and index software craftsmanship and platform corpora
 
 set -euo pipefail
 trap '' PIPE
 
 BREW_PREFIX="$(brew --prefix 2>/dev/null || printf /opt/homebrew)"
-HISTER_BIN="${BREW_PREFIX}/opt/hister/bin/hister"
-HISTER_DATA_DIR="${HISTER_DATA_DIR:-$BREW_PREFIX/var/hister}"
-HISTER_SERVER_URL="${HISTER_SERVER_URL:-http://127.0.0.1:4433}"
+NOGON_BIN="${BREW_PREFIX}/opt/nogon/bin/nogon"
+NOGON_DATA_DIR="${NOGON_DATA_DIR:-$BREW_PREFIX/var/nogon}"
+NOGON_SERVER_URL="${NOGON_SERVER_URL:-http://127.0.0.1:4433}"
 JUST3WS_WEBROOT="${BREW_PREFIX}/var/www/just3ws.github.io"
 SITEMAP_FILE="${JUST3WS_WEBROOT}/sitemap.xml"
 
@@ -28,60 +28,60 @@ _die()  { _err "$*"; exit 1; }
 
 usage() {
   cat <<'EOF'
-Usage: hister-sync <command> [options]
+Usage: nogon-sync <command> [options]
 
 Sync and index Software Craftsmanship knowledge corpora and local web
-applications into Hister (https://hister.localhost).
+applications into Nogon (https://nogon.localhost).
 
 Commands:
   just3ws         Index or update just3ws.localhost pages from sitemap.xml
   craftsmanship   Index canonical software craftsmanship domains & reading lists
   all             Index both just3ws and craftsmanship reading lists
   url <URL...>    Index one or more specific URLs
-  status          Show Hister server connectivity, vhost state, and index stats
-  search <query>  Search the Hister index via CLI
+  status          Show Nogon server connectivity, vhost state, and index stats
+  search <query>  Search the Nogon index via CLI
 
 Options:
   --all           When used with just3ws: index all sitemap URLs (not just craft subset)
   --force         Force reindexing of already indexed URLs
-  --dry-run       Print URLs to be indexed without submitting to Hister
+  --dry-run       Print URLs to be indexed without submitting to Nogon
   --label <name>  Custom label for indexed documents (default: just3ws or craftsmanship)
   -h, --help      Show this help
 
 Examples:
-  hister-sync status
-  hister-sync just3ws
-  hister-sync just3ws --all
-  hister-sync craftsmanship
-  hister-sync search "Uncle Bob DHH"
-  hister-sync url https://manifesto.softwarecraftsmanship.org/
+  nogon-sync status
+  nogon-sync just3ws
+  nogon-sync just3ws --all
+  nogon-sync craftsmanship
+  nogon-sync search "Uncle Bob DHH"
+  nogon-sync url https://manifesto.softwarecraftsmanship.org/
 EOF
 }
 
-_check_hister() {
-  [[ -x "$HISTER_BIN" ]] || _die "hister binary not found at $HISTER_BIN"
-  if ! curl -sf -m 2 "${HISTER_SERVER_URL}/" >/dev/null 2>&1; then
-    _die "Hister server not responding at ${HISTER_SERVER_URL} (run: brew services start hister)"
+_check_nogon() {
+  [[ -x "$NOGON_BIN" ]] || _die "search engine not found at $NOGON_BIN (run: brew install nogon)"
+  if ! curl -sf -m 2 "${NOGON_SERVER_URL}/" >/dev/null 2>&1; then
+    _die "Nogon server not responding at ${NOGON_SERVER_URL} (run: brew services start nogon)"
   fi
 }
 
 _cmd_status() {
-  printf '\n\033[1m── Hister Search Integration Status ──\033[0m\n'
-  if curl -sf -m 2 "${HISTER_SERVER_URL}/" >/dev/null 2>&1; then
-    _ok "Backend daemon running (${HISTER_SERVER_URL})"
+  printf '\n\033[1m── Nogon Search Integration Status ──\033[0m\n'
+  if curl -sf -m 2 "${NOGON_SERVER_URL}/" >/dev/null 2>&1; then
+    _ok "Backend daemon running (${NOGON_SERVER_URL})"
   else
-    _err "Backend daemon down (${HISTER_SERVER_URL}) — run: brew services start hister"
+    _err "Backend daemon down (${NOGON_SERVER_URL}) — run: brew services start nogon"
     return 1
   fi
 
-  if curl -sk -m 3 "https://hister.localhost/" >/dev/null 2>&1; then
-    _ok "Nginx vhost healthy (https://hister.localhost)"
+  if curl -sk -m 3 "https://nogon.localhost/" >/dev/null 2>&1; then
+    _ok "Nginx vhost healthy (https://nogon.localhost)"
   else
-    _warn "Nginx vhost unreachable (https://hister.localhost) — run: nginx-ctl health"
+    _warn "Nginx vhost unreachable (https://nogon.localhost) — run: nginx-ctl health"
   fi
 
   local all_urls just3ws_urls craft_urls total_count
-  all_urls=$(HISTER_DATA_DIR="$HISTER_DATA_DIR" "$HISTER_BIN" list-urls --server-url "$HISTER_SERVER_URL" 2>/dev/null || true)
+  all_urls=$(NOGON_DATA_DIR="$NOGON_DATA_DIR" "$NOGON_BIN" list-urls --server-url "$NOGON_SERVER_URL" 2>/dev/null || true)
   total_count=$(printf '%s\n' "$all_urls" | grep -c '^http' || true)
   just3ws_urls=$(printf '%s\n' "$all_urls" | grep -c 'just3ws' || true)
   craft_urls=$(printf '%s\n' "$all_urls" | grep -cE 'softwarecraftsmanship|agilemanifesto|codekata' || true)
@@ -89,7 +89,7 @@ _cmd_status() {
   printf '  Indexed documents : %d total\n' "$total_count"
   printf '  just3ws pages     : %d\n' "$just3ws_urls"
   printf '  Craftsmanship ext : %d\n' "$craft_urls"
-  printf '  Data directory    : %s\n' "$HISTER_DATA_DIR"
+  printf '  Data directory    : %s\n' "$NOGON_DATA_DIR"
   printf '  Webroot           : %s\n\n' "$JUST3WS_WEBROOT"
 }
 
@@ -107,7 +107,7 @@ _cmd_just3ws() {
     shift
   done
 
-  _check_hister
+  _check_nogon
 
   local sitemap_content=""
   if [[ -f "$SITEMAP_FILE" ]]; then
@@ -149,12 +149,12 @@ _cmd_just3ws() {
     return 0
   fi
 
-  local -a flags=(--server-url "$HISTER_SERVER_URL" --no-robots --label "$label")
+  local -a flags=(--server-url "$NOGON_SERVER_URL" --no-robots --label "$label")
   $force_mode && flags+=(--force)
 
-  printf 'Submitting %d URLs to Hister indexer...\n' "${#target_urls[@]}"
+  printf 'Submitting %d URLs to Nogon indexer...\n' "${#target_urls[@]}"
   printf '%s\n' "${target_urls[@]}" \
-    | HISTER_DATA_DIR="$HISTER_DATA_DIR" "$HISTER_BIN" index "${flags[@]}" --input - 2>&1 \
+    | NOGON_DATA_DIR="$NOGON_DATA_DIR" "$NOGON_BIN" index "${flags[@]}" --input - 2>&1 \
     | grep -v 'skipping URL by prefetch skip predicate' || true
 
   _ok "just3ws indexing complete"
@@ -173,7 +173,7 @@ _cmd_craftsmanship() {
     shift
   done
 
-  _check_hister
+  _check_nogon
 
   local seeds=(
     "https://manifesto.softwarecraftsmanship.org/"
@@ -201,12 +201,12 @@ _cmd_craftsmanship() {
     return 0
   fi
 
-  local -a flags=(--server-url "$HISTER_SERVER_URL" --no-robots --label "$label")
+  local -a flags=(--server-url "$NOGON_SERVER_URL" --no-robots --label "$label")
   $force_mode && flags+=(--force)
 
-  printf 'Submitting seeds to Hister indexer...\n'
+  printf 'Submitting seeds to Nogon indexer...\n'
   printf '%s\n' "${seeds[@]}" \
-    | HISTER_DATA_DIR="$HISTER_DATA_DIR" "$HISTER_BIN" index "${flags[@]}" --input -
+    | NOGON_DATA_DIR="$NOGON_DATA_DIR" "$NOGON_BIN" index "${flags[@]}" --input -
 
   _ok "Craftsmanship seed indexing complete"
 }
@@ -224,20 +224,20 @@ _cmd_url() {
     shift
   done
 
-  (( ${#urls[@]} > 0 )) || _die "usage: hister-sync url <URL...>"
-  _check_hister
+  (( ${#urls[@]} > 0 )) || _die "usage: nogon-sync url <URL...>"
+  _check_nogon
 
-  local -a flags=(--server-url "$HISTER_SERVER_URL" --no-robots --label "$label")
+  local -a flags=(--server-url "$NOGON_SERVER_URL" --no-robots --label "$label")
   $force_mode && flags+=(--force)
 
   printf '%s\n' "${urls[@]}" \
-    | HISTER_DATA_DIR="$HISTER_DATA_DIR" "$HISTER_BIN" index "${flags[@]}" --input -
+    | NOGON_DATA_DIR="$NOGON_DATA_DIR" "$NOGON_BIN" index "${flags[@]}" --input -
 }
 
 _cmd_search() {
-  (( $# > 0 )) || _die "usage: hister-sync search <query>"
-  _check_hister
-  HISTER_DATA_DIR="$HISTER_DATA_DIR" "$HISTER_BIN" search --server-url "$HISTER_SERVER_URL" "$@"
+  (( $# > 0 )) || _die "usage: nogon-sync search <query>"
+  _check_nogon
+  NOGON_DATA_DIR="$NOGON_DATA_DIR" "$NOGON_BIN" search --server-url "$NOGON_SERVER_URL" "$@"
 }
 
 # ── Main router ──
@@ -254,5 +254,5 @@ case "$cmd" in
   status)        _cmd_status "$@" ;;
   search)        _cmd_search "$@" ;;
   -h|--help)     usage; exit 0 ;;
-  *)             _die "unknown command: $cmd (run: hister-sync --help)" ;;
+  *)             _die "unknown command: $cmd (run: nogon-sync --help)" ;;
 esac
