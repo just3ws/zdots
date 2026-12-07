@@ -104,7 +104,7 @@ flowchart TB
     Nginx -->|lan.just3ws.com: /map and /map.json only| Atlas[zdots-statusd :11600]
     Nginx -->|zdots.localhost| Zdots[zdots console]
     Nginx -->|media-pipeline.lan.just3ws.com| Media[media-pipeline :32000]
-    Nginx -->|hister.localhost /search /api/*| Hister[Hister :4433]
+    Nginx -->|nogon.localhost /search /api/*| Nogon[Nogon :4433]
     Nginx -->|phalanxduel + play routes| Phalanx[Phalanx Duel :5173]
     Nginx -->|admin routes| PhalanxAdmin[Phalanx admin :3103]
     Nginx -->|observability.lan.phalanxduel.com /jaeger/| Jaeger

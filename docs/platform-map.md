@@ -51,7 +51,7 @@ hosting conventions.
 | **Phalanx Duel** | `~/github.com/phalanxduel/{game,game-swiftui,site,wiki,monitor}` | Game rules, browser and native clients, documentation, and monitoring experiments | Separate project family; local development runs on bare metal; Fly deployment uses its remote build path |
 | **CCS** | `~/github.com/just3ws/ccs` | Legacy product and application | Mike Hall / `just3ws` project; historical product identity and runtime are preserved |
 | **Portfolio** | `~/github.com/just3ws/just3ws.github.io` | Static personal site and generated résumé exports | Local nginx serves built output; it has no request-time app backend |
-| **Hister** | Homebrew `hister` service; data under Homebrew's `var/hister` | Local search index for selected personal and platform material | Native local service; accessed through `hister.localhost` and `hister-sync` |
+| **Nogon** | Homebrew `nogon` service; data under Homebrew's `var/nogon` | Local search index for selected personal and platform material | Native local service; accessed through `nogon.localhost` and `nogon-sync` |
 | **Bastion** | `~/github.com/just3ws/bastion` | Recovery and lifecycle tooling for the separate DietPi DNS/DHCP appliance | Separate physical system; not a service on this Mac |
 | **UGLST GeoSrv** | `~/github.com/just3ws/uglst-geosrv` | IP geolocation API backed by GeoLite2 data | Separate project; not part of the always-on host service plane |
 
@@ -91,11 +91,11 @@ flowchart TB
         Launchd --> PG[PostgreSQL 18<br/>database my]
         Launchd --> Redis[Redis<br/>analytics/cache]
     Launchd --> Worker[zdots worker]
-    BrewServices[Homebrew services] --> Hister[Hister local search]
+    BrewServices[Homebrew services] --> Nogon[Nogon local search]
         Nginx --> Statusd[zdots-statusd<br/>11600]
         Nginx --> Media[media-pipeline<br/>32000]
         Nginx --> Atlas[LAN System Atlas<br/>lan.just3ws.com → statusd :11600/map]
-        Nginx --> Hister
+        Nginx --> Nogon
         Nginx --> Projects[project vhosts]
     end
 
@@ -107,7 +107,7 @@ flowchart TB
     Context --> OTel
     Media --> OTel
     Colima[Colima — on demand] -. Docker only when needed .-> Fly[Fly.io deployment]
-    Hister --> SearchIndex[Local search index]
+    Nogon --> SearchIndex[Local search index]
 
     BastionDNS[Bastion local DNS / DHCP appliance<br/>port 53] -->|LAN name resolves to Mac| Nginx
 ```
@@ -124,7 +124,7 @@ flowchart TB
 | Async work | `zdots-worker` | Drains the `my` job queue |
 | Telemetry | OTel collector → OpenObserve | Collector accepts OTLP on `4318`; OpenObserve stores and queries telemetry on `5080` |
 | Trace inspection | Jaeger | Local trace UI on `16686` |
-| Local search | Hister / `hister-sync` | Local search index over selected source material; distinct from the PostgreSQL Knowledge Layer |
+| Local search | Nogon / `nogon-sync` | Local search index over selected source material; distinct from the PostgreSQL Knowledge Layer |
 | Native packages | Homebrew / `Brewfile*` | Declares native formulae and casks; see [Key Tools Reference](tooling.md) |
 | Language runtimes | mise | Selects Ruby, Node.js, and Python versions per project; project pins are the source of runtime selection |
 | Menu-bar status | SwiftBar / `zdots-swiftbar` | Displays the platform pulse through `~/.swiftbar/zdots-pulse.1m.sh` |

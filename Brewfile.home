@@ -21,7 +21,7 @@ brew "mercurial" # Scalable distributed version control system
 brew "mkdocs" # Project documentation with Markdown
 brew "models" # Fast TUI and CLI for browsing AI models, benchmarks, and coding agents
 brew "nmap" # Port scanning utility for large networks
-brew "nogon" # Local search engine behind hister-sync (formerly hister)
+brew "nogon" # Local search engine behind nogon-sync
 brew "pdfly" # CLI tool to extract (meta)data from PDF and manipulate PDF files
 tap "phalanxduel/tap" # Phalanx Duel command-line tools
 brew "phalanxduel/tap/duel-cli" # Interactive Go TUI client for Phalanx Duel
