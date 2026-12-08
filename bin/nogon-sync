@@ -16,7 +16,15 @@ trap '' PIPE
 
 BREW_PREFIX="$(brew --prefix 2>/dev/null || printf /opt/homebrew)"
 NOGON_BIN="${BREW_PREFIX}/opt/nogon/bin/nogon"
-NOGON_DATA_DIR="${NOGON_DATA_DIR:-$BREW_PREFIX/var/nogon}"
+if [[ -z "${NOGON_DATA_DIR:-}" ]]; then
+  if [[ -f "${BREW_PREFIX}/var/nogon/db.sqlite3" ]]; then
+    NOGON_DATA_DIR="${BREW_PREFIX}/var/nogon"
+  elif [[ -f "${BREW_PREFIX}/var/hister/db.sqlite3" ]]; then
+    NOGON_DATA_DIR="${BREW_PREFIX}/var/hister"
+  else
+    NOGON_DATA_DIR="${BREW_PREFIX}/var/nogon"
+  fi
+fi
 NOGON_SERVER_URL="${NOGON_SERVER_URL:-http://127.0.0.1:4433}"
 JUST3WS_WEBROOT="${BREW_PREFIX}/var/www/just3ws.github.io"
 SITEMAP_FILE="${JUST3WS_WEBROOT}/sitemap.xml"
@@ -74,8 +82,10 @@ _cmd_status() {
     return 1
   fi
 
-  if curl -sk -m 3 "https://nogon.localhost/" >/dev/null 2>&1; then
+  if curl -sfk -m 3 "https://nogon.localhost/" >/dev/null 2>&1; then
     _ok "Nginx vhost healthy (https://nogon.localhost)"
+  elif curl -sfk -m 3 "https://hister.localhost/" >/dev/null 2>&1; then
+    _warn "Nginx vhost unreachable (https://nogon.localhost); legacy https://hister.localhost is still active — run: nginx-ctl setup"
   else
     _warn "Nginx vhost unreachable (https://nogon.localhost) — run: nginx-ctl health"
   fi

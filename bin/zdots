@@ -31,6 +31,8 @@ case "$noun" in
     if [[ "$noun" != */* ]]; then
       if [[ -x "$zdotdir/bin/$target" && -f "$zdotdir/bin/$target" ]]; then
         exec_target="$zdotdir/bin/$target"
+      elif [[ -x "$zdotdir/libexec/$target" && -f "$zdotdir/libexec/$target" ]]; then
+        exec_target="$zdotdir/libexec/$target"
       elif command -v -- "$target" &>/dev/null; then
         exec_target="$target"
       fi
@@ -40,7 +42,7 @@ case "$noun" in
       logger -t zdots "noun-miss: $noun"  # desire-path sensor (Z-177); omit args to avoid logging secrets/PHI
       printf 'zdots: unknown noun "%s"\n' "$noun" >&2
       typeset -a suggestions=()
-      for _b in "$zdotdir"/bin/zdots-*(N-*); do
+      for _b in "$zdotdir"/bin/zdots-*(N-*) "$zdotdir"/libexec/zdots-*(N-*); do
         _n="${_b##*/zdots-}"
         [[ "$_n" == *"$noun"* ]] && suggestions+=("$_n")
       done

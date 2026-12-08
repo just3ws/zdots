@@ -39,22 +39,24 @@ _die()  { printf 'nginx-ctl: [err] %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-Usage: nginx-ctl {start|stop|restart|reload|status|health|logs|validate}
+Usage: nginx-ctl {start|stop|restart|reload|status|health|logs|validate|regen-certs|repair}
 
 Manage the system-domain nginx LaunchDaemon for zdots local URLs.
 
 Commands:
-  start      Bootstrap the root LaunchDaemon
-  stop       Boot out the root LaunchDaemon
-  restart    Kickstart the LaunchDaemon, or start it if unloaded
-  reload     Validate config, then graceful reload
-  status     Show launchd and :80 listener state
-  health     Probe configured local hostnames
-  logs       Tail nginx access and error logs
-  validate   Run nginx -t
+  start        Bootstrap the root LaunchDaemon
+  stop         Boot out the root LaunchDaemon
+  restart      Kickstart the LaunchDaemon, or start it if unloaded
+  reload       Validate config, then graceful reload
+  status       Show launchd and :80 listener state
+  health       Probe configured local hostnames
+  logs         Tail nginx access and error logs
+  validate     Run nginx -t
+  regen-certs  Deploy tracked vhosts and regenerate mkcert TLS SANs
+  repair       Repair nginx/log ownership after sudo brew services
 
 Notes:
-  start/stop/restart/reload/validate may prompt for sudo.
+  start/stop/restart/reload/validate/regen-certs/repair may prompt for sudo.
   zsvc nginx delegates here. Full lifecycle: docs/platform-service-plane.md
 EOF
 }
@@ -131,6 +133,18 @@ cmd_health() {
 
 cmd_logs() { tail -n 50 -F "$ERR_LOG" "$ACC_LOG" 2>/dev/null || _die "no logs at ${ERR_LOG}"; }
 
+cmd_regen_certs() {
+  local tool="${ZDOTDIR:-$HOME/.config/zsh}/libexec/nginx-regen-certs"
+  [ -x "$tool" ] || _die "missing helper: $tool"
+  exec "$tool" "$@"
+}
+
+cmd_repair() {
+  local tool="${ZDOTDIR:-$HOME/.config/zsh}/libexec/nginx-repair"
+  [ -x "$tool" ] || _die "missing helper: $tool"
+  exec "$tool" "$@"
+}
+
 case "${1:-}" in
   install|start) cmd_start ;;
   stop)          cmd_stop ;;
@@ -140,6 +154,8 @@ case "${1:-}" in
   health)        cmd_health ;;
   logs)          cmd_logs ;;
   validate|test) cmd_validate ;;
+  regen-certs)   shift; cmd_regen_certs "$@" ;;
+  repair)        shift; cmd_repair "$@" ;;
   -h|--help)     usage ;;
   *) usage >&2; exit 1 ;;
 esac

@@ -42,6 +42,21 @@ EOF
   [ "$output" = "args:one two" ]
 }
 
+@test "zdots dispatches libexec/zdots-<noun> when not in bin/" {
+  local tmp_zdot="$BATS_TEST_TMPDIR/zdot_libexec"
+  mkdir -p "$tmp_zdot/bin" "$tmp_zdot/libexec"
+  cat > "$tmp_zdot/libexec/zdots-internal" <<'EOF'
+#!/usr/bin/env bash
+printf 'libexec:%s\n' "$*"
+exit 7
+EOF
+  chmod +x "$tmp_zdot/libexec/zdots-internal"
+
+  run env ZDOTDIR="$tmp_zdot" PATH="/usr/bin:/bin" "$ZD" internal a b
+  [ "$status" -eq 7 ]
+  [ "$output" = "libexec:a b" ]
+}
+
 @test "zdots unknown noun exits 1 and suggests matching nouns" {
   run "$ZD" stat
   [ "$status" -eq 1 ]

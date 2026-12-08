@@ -12,9 +12,12 @@ else
   echo "+ curl -L https://iterm2.com/shell_integration/install_shell_integration.sh | bash"
 fi
 
-# Update utilities in .iterm2/
+# Update utilities in .iterm2/, preserving tracked tmux-aware .iterm2_shell_integration.zsh
 if [[ -d "$ZDOTDIR/.iterm2" ]]; then
-  echo "Updating iTerm2 utilities..."
-  # We can't easily bulk-download utilities without a list, but we can update the core integration script
-  run_cmd curl -s -L https://iterm2.com/shell_integration/zsh -o "$ZDOTDIR/.iterm2_shell_integration.zsh"
+  if git -C "$ZDOTDIR" ls-files --error-unmatch .iterm2_shell_integration.zsh >/dev/null 2>&1; then
+    echo "Skipping .iterm2_shell_integration.zsh download (tracked in zdots with tmux-aware hooks)"
+  else
+    echo "Updating iTerm2 utilities..."
+    run_cmd curl -s -L https://iterm2.com/shell_integration/zsh -o "$ZDOTDIR/.iterm2_shell_integration.zsh"
+  fi
 fi

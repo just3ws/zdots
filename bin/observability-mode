@@ -36,7 +36,7 @@ case "${1:-}" in
     if [ -f "$ACTIVE" ]; then
       sudo rm "$ACTIVE"
       info 'LOCAL_ONLY enabled'
-      info 'next: nginx-regen-certs --prune && nginx-ctl validate && nginx-ctl reload'
+      info 'next: nginx-ctl regen-certs --prune && nginx-ctl validate && nginx-ctl reload'
     else
       info 'already LOCAL_ONLY'
     fi
@@ -44,7 +44,7 @@ case "${1:-}" in
   lan)
     sudo install -m 0644 "$TEMPLATE" "$ACTIVE"
     info 'LAN enabled: https://observability.lan.phalanxduel.com/'
-    info 'next: nginx-regen-certs && nginx-ctl validate && nginx-ctl reload'
+    info 'next: nginx-ctl regen-certs && nginx-ctl validate && nginx-ctl reload'
     ;;
   -h|--help) usage ;;
   *) usage >&2; exit 1 ;;

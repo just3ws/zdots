@@ -84,3 +84,13 @@ fake_prefix() {
   dropped_n=$(sed -nE 's/.*dropping ([0-9]+) SAN.*/\1/p' <<<"$output" | head -1)
   [ "$dropped_n" -eq "$((union_n - prune_n))" ]
 }
+
+@test "nginx-ctl regen-certs and repair delegate to libexec helpers" {
+  run "$REPO_ROOT/bin/nginx-ctl" regen-certs --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--prune"* ]]
+
+  run "$REPO_ROOT/bin/nginx-ctl" repair --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nginx-repair"* ]]
+}

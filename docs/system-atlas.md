@@ -151,10 +151,10 @@ After reviewing the vhost, deploy tracked nginx sources and activate the
 certificate through the existing privileged workflow:
 
 ```bash
-nginx-regen-certs && nginx-ctl validate && nginx-ctl reload
+nginx-ctl regen-certs && nginx-ctl validate && nginx-ctl reload
 ```
 
-`nginx-regen-certs` deploys tracked vhosts, regenerates certificate SANs, and
+`nginx-ctl regen-certs` (via `libexec/nginx-regen-certs`) deploys tracked vhosts, regenerates certificate SANs, and
 validates/reloads nginx. These commands may prompt for sudo.
 
 The DNS wildcard configured for `*.lan.just3ws.com` should resolve the name to

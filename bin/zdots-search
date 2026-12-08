@@ -1,63 +1,180 @@
-#!/usr/bin/env zdots-ruby
-# frozen_string_literal: true
+#!/usr/bin/env bash
+# bin/zdots-search — Tier-1 local search verb over Nogon (Z-379).
+set -euo pipefail
+trap '' PIPE
 
-require_relative "../lib/zdots"
-require_relative "../lib/zdots/ai/pipeline"
+ZDOTDIR="${ZDOTDIR:-$HOME/.config/zsh}"
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+ENDPOINT="${ZDOTS_SEARCH_ENDPOINT:-http://${ZDOTS_SEARCH_HOST:-127.0.0.1}:${ZDOTS_SEARCH_PORT:-4433}}"
 
-if ARGV.include?("--help") || ARGV.include?("-h")
-  puts <<~HELP
-    Usage: zdots-search <query>
+_die()  { printf 'zdots-search: error: %s\n' "$*" >&2; exit 1; }
+_info() { printf 'zdots-search: %s\n' "$*"; }
 
-    Semantic search across embedded transcript knowledge chunks using pgvector
-    cosine similarity. Returns the top 5 matching passages with source title,
-    timestamp, and distance score.
+_resolve_bin() {
+  if [[ -n "${ZDOTS_SEARCH_BIN:-}" && -x "$ZDOTS_SEARCH_BIN" ]]; then
+    printf '%s\n' "$ZDOTS_SEARCH_BIN"
+    return 0
+  fi
+  if command -v nogon >/dev/null 2>&1; then
+    command -v nogon
+    return 0
+  fi
+  local brew_prefix
+  brew_prefix="$(brew --prefix 2>/dev/null || printf /opt/homebrew)"
+  [[ -x "${brew_prefix}/opt/nogon/bin/nogon" ]] && {
+    printf '%s\n' "${brew_prefix}/opt/nogon/bin/nogon"
+    return 0
+  }
+  _die "nogon binary not found (run: brew install nogon)"
+}
 
-    Requires a running local embedding server (llama-ctl start).
+_resolve_config() {
+  if [[ -n "${ZDOTS_SEARCH_CONFIG:-}" && -f "$ZDOTS_SEARCH_CONFIG" ]]; then
+    printf '%s\n' "$ZDOTS_SEARCH_CONFIG"
+  elif [[ -f "${XDG_CONFIG_HOME}/nogon/config.yml" ]]; then
+    printf '%s\n' "${XDG_CONFIG_HOME}/nogon/config.yml"
+  elif [[ -f "${XDG_CONFIG_HOME}/hister/config.yml" ]]; then
+    printf '%s\n' "${XDG_CONFIG_HOME}/hister/config.yml"
+  fi
+}
 
-    Examples:
-      zdots-search "What did DHH say about test-driven development?"
-      zdots-search "software craftsmanship movement history"
-  HELP
-  exit 0
-end
+usage() {
+  cat <<'EOF'
+Usage: zdots-search <command> [args...]
 
-query = ARGV.join(" ").strip
-if query.empty?
-  warn "Usage: zdots-search <query>"
-  exit 1
-end
+Search and maintain the local full-text search index (Nogon).
 
-result = Zdots::AI::Pipeline.embed(query)
-if result.failure?
-  warn "Failed to embed query: #{result.failure}"
-  exit 1
-end
+Commands:
+  search <query...>      Search indexed documents (forwards nogon search flags)
+  index <url-or-path>    Index URLs or import local files/directories
+  prune [--dry-run]      Drop indexed file:// entries whose local file is missing
+  status                 Show endpoint health and indexed document count
+  doctor                 Run engine diagnostics against the configured endpoint
 
-vector = result.value!
-vec_literal = "[#{vector.join(',')}]"
+Environment:
+  ZDOTS_SEARCH_ENDPOINT  Override server URL (default: http://127.0.0.1:4433)
+  ZDOTS_SEARCH_CONFIG    Override config.yml path
 
-# Retrieve top 5 matching knowledge chunks
-chunks = Zdots.db[:knowledge_chunks]
-  .join(:media_sources, id: :media_source_id)
-  .select(
-    Sequel[:knowledge_chunks][:content], 
-    Sequel[:knowledge_chunks][:start_sec],
-    Sequel[:media_sources][:title],
-    Sequel.lit("embedding <=> ?::vector AS distance", vec_literal)
-  )
-  .order(Sequel.lit("distance"))
-  .limit(5)
-  .all
+Examples:
+  zdots search "software craftsmanship"
+  zdots search prune --dry-run
+  zdots search index ~/Documents/specs/
+EOF
+}
 
-if chunks.empty?
-  puts "No knowledge chunks found. Are there any embedded transcripts?"
-  exit 0
-end
+_decode_file_uri() {
+  local path="${1#file://}"
+  if [[ "$path" == *%* ]] && command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "$path"
+  else
+    printf '%s\n' "$path"
+  fi
+}
 
-puts "\n=== Semantic Search Results for: '#{query}' ==="
-chunks.each_with_index do |chunk, i|
-  puts "\n[#{i+1}] #{chunk[:title]} (Distance: #{chunk[:distance].round(4)})"
-  puts "    Timestamp: #{chunk[:start_sec] || 'unknown'}"
-  puts "    Excerpt: \"#{chunk[:content].strip.gsub(/\n/, ' ')[0..150]}...\""
-end
-puts
+cmd_search() {
+  (( $# > 0 )) || _die "usage: zdots-search search <query...>"
+  local bin cfg
+  bin="$(_resolve_bin)"
+  cfg="$(_resolve_config)"
+  local -a args=(search --server-url "$ENDPOINT")
+  [[ -n "$cfg" ]] && args+=(--config "$cfg")
+  exec "$bin" "${args[@]}" "$@"
+}
+
+cmd_index() {
+  (( $# > 0 )) || _die "usage: zdots-search index <url-or-path...>"
+  local bin cfg target
+  bin="$(_resolve_bin)"
+  cfg="$(_resolve_config)"
+  local -a base_args=(--server-url "$ENDPOINT")
+  [[ -n "$cfg" ]] && base_args+=(--config "$cfg")
+
+  local -a urls=() paths=()
+  for target in "$@"; do
+    if [[ "$target" =~ ^https?:// ]]; then
+      urls+=("$target")
+    else
+      paths+=("$target")
+    fi
+  done
+
+  if (( ${#urls[@]} > 0 )); then
+    printf '%s\n' "${urls[@]}" | "$bin" index "${base_args[@]}" --input -
+  fi
+  if (( ${#paths[@]} > 0 )); then
+    "$bin" import file "${base_args[@]}" "${paths[@]}"
+  fi
+}
+
+cmd_prune() {
+  local dry_run=0
+  while (( $# > 0 )); do
+    case "$1" in
+      --dry-run|--dry) dry_run=1 ;;
+      -h|--help) usage; exit 0 ;;
+      *) _die "unknown option for prune: $1" ;;
+    esac
+    shift
+  done
+
+  local bin cfg
+  bin="$(_resolve_bin)"
+  cfg="$(_resolve_config)"
+  local -a base_args=(--server-url "$ENDPOINT")
+  [[ -n "$cfg" ]] && base_args+=(--config "$cfg")
+
+  local url path checked=0 missing=0 deleted=0
+  while IFS= read -r url; do
+    [[ "$url" == file://* ]] || continue
+    checked=$((checked + 1))
+    path="$(_decode_file_uri "$url")"
+    if [[ ! -e "$path" ]]; then
+      missing=$((missing + 1))
+      if (( dry_run )); then
+        printf '[dry-run] missing: %s\n' "$url"
+      else
+        "$bin" delete "${base_args[@]}" -y "url:${url}" >/dev/null
+        deleted=$((deleted + 1))
+        printf 'pruned: %s\n' "$url"
+      fi
+    fi
+  done < <("$bin" list-urls "${base_args[@]}" 2>/dev/null || true)
+
+  if (( dry_run )); then
+    _info "checked ${checked} file:// entries; ${missing} missing (dry-run)"
+  else
+    _info "checked ${checked} file:// entries; pruned ${deleted}/${missing} missing"
+  fi
+}
+
+cmd_status() {
+  local bin cfg count
+  bin="$(_resolve_bin)"
+  cfg="$(_resolve_config)"
+  if ! curl -sf -m 2 "${ENDPOINT}/" >/dev/null 2>&1; then
+    _die "search endpoint not responding at ${ENDPOINT}"
+  fi
+  local -a args=(list-urls --server-url "$ENDPOINT")
+  [[ -n "$cfg" ]] && args+=(--config "$cfg")
+  count="$("$bin" "${args[@]}" 2>/dev/null | grep -cE '^(https?|file)://' || true)"
+  printf 'zdots-search: ok (%s, %s indexed, config=%s)\n' "$ENDPOINT" "$count" "${cfg:-default}"
+}
+
+cmd_doctor() {
+  local bin cfg
+  bin="$(_resolve_bin)"
+  cfg="$(_resolve_config)"
+  local -a args=(doctor --server-url "$ENDPOINT")
+  [[ -n "$cfg" ]] && args+=(--config "$cfg")
+  exec "$bin" "${args[@]}"
+}
+
+case "${1:-}" in
+  ""|-h|--help) usage ;;
+  search)       shift; cmd_search "$@" ;;
+  index)        shift; cmd_index "$@" ;;
+  prune)        shift; cmd_prune "$@" ;;
+  status)       shift; cmd_status "$@" ;;
+  doctor)       shift; cmd_doctor "$@" ;;
+  *)            cmd_search "$@" ;;
+esac

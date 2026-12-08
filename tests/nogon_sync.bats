@@ -36,3 +36,24 @@ install_engine() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"brew install nogon"* ]]
 }
+
+@test "nogon-sync: status uses curl -f for vhost checks and detects legacy var/hister db" {
+  install_engine
+  mkdir -p "$FAKE_PREFIX/var/hister"
+  : > "$FAKE_PREFIX/var/hister/db.sqlite3"
+  cat > "$STUB_DIR/curl" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *127.0.0.1:4433*) exit 0 ;;
+  *nogon.localhost*) [[ "$*" =~ -[[:alpha:]]*f ]] && exit 22 || exit 0 ;;
+  *hister.localhost*) exit 0 ;;
+esac
+exit 0
+EOF
+  chmod +x "$STUB_DIR/curl"
+
+  run "$BIN/nogon-sync" status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"legacy https://hister.localhost is still active"* ]]
+  [[ "$output" == *"Data directory    : $FAKE_PREFIX/var/hister"* ]]
+}
