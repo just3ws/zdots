@@ -299,3 +299,18 @@ _call_tool_fail() {
   sorted=$(printf '%s\n' "$names" | sort)
   [ "$names" = "$sorted" ]
 }
+
+@test "F4: .mcp.json has valid JSON, existing repo commands, and no retired o2/my hosts" {
+  jq empty "$REPO_ROOT/.mcp.json"
+  run jq -e '.mcpServers | has("o2") | not' "$REPO_ROOT/.mcp.json"
+  [ "$status" -eq 0 ]
+
+  while IFS= read -r cmd; do
+    resolved="${cmd/\$\{HOME\}\/.config\/zsh/$REPO_ROOT}"
+    [ -x "$resolved" ]
+  done < <(jq -r '.mcpServers[].command | select(startswith("${HOME}/.config/zsh/"))' "$REPO_ROOT/.mcp.json")
+
+  run jq -r '.mcpServers.playwright.args[]' "$REPO_ROOT/.mcp.json"
+  [[ "$output" != *"my.localhost"* ]]
+  [[ "$output" != *"o2.localhost"* ]]
+}

@@ -50,7 +50,7 @@
         "@playwright/mcp@latest",
         "--headless",
         "--allowed-origins",
-        "https://jaeger.localhost;https://llama.localhost;https://zdots.localhost;http://127.0.0.1;http://localhost"
+        "https://jaeger.localhost;https://nogon.localhost;https://llama.localhost;https://zdots.localhost;http://127.0.0.1;http://localhost"
       ],
       "env": {
         "PATH": "${HOME}/.config/zsh/bin:${HOME}/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
