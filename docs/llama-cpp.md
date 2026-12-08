@@ -227,7 +227,7 @@ This survives profile switches — the underlying GGUF filename changes, but
 `"local"` always resolves to whatever is loaded.
 
 **Known external consumer:** wwworkremote/wwworkremote's background job worker calls
-`POST /v1/chat/completions` directly (confirmed via O2 trace, 2026-08-17) —
+`POST /v1/chat/completions` directly (confirmed via a collected trace, 2026-08-17) —
 don't kill/restart llama-server without checking `zsvc status` for in-flight
 callers outside this repo.
 
@@ -404,8 +404,9 @@ Key metrics (prefix: `llamacpp:`):
 | `llamacpp:requests_processing` | gauge | Requests currently in flight |
 | `llamacpp:requests_deferred` | gauge | Requests waiting for a free slot |
 
-The local otelcol scrapes this endpoint and forwards to OpenObserve.
-See `docs/otel-collector-guide.md` for scrape job configuration.
+The local otelcol has no scrape job for this endpoint. Read it directly with
+`curl -s http://127.0.0.1:11500/metrics`. See `docs/otel-collector-guide.md` for
+what the collector does collect.
 
 ---
 

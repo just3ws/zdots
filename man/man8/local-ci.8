@@ -12,9 +12,9 @@
 .Nm
 maintains the Colima container runtime and runs GitHub Actions locally via
 .Xr act 1 .
-Observability runs natively on the OTel Collector and OpenObserve
-.Pq Xr openobserve-ctl 8 , Cm zsvc o2 ;
-the containerized LGTM stack this tool once managed was removed (Z-134).
+Observability runs natively on the OTel Collector and Jaeger v2
+.Pq Xr jaeger-ctl 1 , Cm zsvc jaeger ;
+it is not a container workload.
 .Sh COMMANDS
 .Bl -tag -width reset-password
 .It Cm prune
@@ -35,5 +35,5 @@ Colima memory in GB.
 Colima disk in GB.
 .El
 .Sh SEE ALSO
-.Xr openobserve-ctl 8 ,
+.Xr jaeger-ctl 1 ,
 .Xr zdots-ctl 8

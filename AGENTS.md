@@ -21,9 +21,8 @@ Zdots is a modular, high-performance Zsh configuration ("Observable Control Plan
 
   Observability & lifecycle: Bare-metal Jaeger v2 (`jaeger-ctl`, `zsvc jaeger`,
   `:16686`, OTLP gRPC `:14317`) is the active tracing backend alongside rotated
-  local JSONL telemetry. OpenObserve (`o2`) has been completely purged from host
-  logs, binaries, `zdots-core`, docs, and tests. `zdots-ctl up/down`, `zsvc health`,
-  and docs now target Jaeger v2. Colima is on-demand only and treated as pass
+  local JSONL telemetry. `zdots-ctl up/down`, `zsvc health`, and docs target
+  Jaeger v2. Colima is on-demand only and treated as pass
   when stopped in both `zdots-ctl check` and `zdots-doctor`.
 
   Docs-as-code & diagrams: Synthesized the converged downstream standard from
@@ -263,7 +262,7 @@ zdots-issue --type request "I need X to complete Y"
 | AI (llama.cpp) | `llama-ctl` | [docs/llama-cpp.md](docs/llama-cpp.md) |
 | Transcription | `whisper-ctl` | [README.md](README.md) |
 | OTel | `otel-collector` | [docs/otel-collector-guide.md](docs/otel-collector-guide.md) |
-| Observability | `jaeger-ctl` (`zsvc jaeger`; OpenObserve retired) | [docs/otel-collector-guide.md](docs/otel-collector-guide.md) |
+| Observability | `jaeger-ctl` (`zsvc jaeger`) | [docs/otel-collector-guide.md](docs/otel-collector-guide.md) |
 | Diagrams | `zdots-diagrams` (`build` / `check`) | [docs/diagrams/README.md](docs/diagrams/README.md) |
 | Orchestrator | `zdots-ctl` | [README.md](README.md) |
 

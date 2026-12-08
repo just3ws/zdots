@@ -614,7 +614,7 @@ func buildServiceSurface(in surfaceInputs) serviceSurface {
 	}
 	services["embeddings"] = emb
 
-	// Jaeger (active tracing backend; OpenObserve retired)
+	// Jaeger (active tracing backend)
 	jg := serviceEntryJSON{Endpoint: in.JaegerURL}
 	if in.JaegerLive {
 		jg.Status = "ready"

@@ -113,15 +113,17 @@ graph TD
     
     subgraph Host["Host (all native)"]
         BMC
-        O2[OpenObserve :5080\nlogs / metrics / traces + UI]
+        Jaeger[Jaeger v2 :16686\ntraces + UI]
+        Files[Rotated files\n~/.local/state/zsh/collector-*.json]
     end
     
-    BMC -->|OTLP HTTP :5080/api/default| O2
+    BMC -->|OTLP gRPC :14317| Jaeger
+    BMC -->|traces / metrics / logs| Files
 ```
 
 1. **Bare Metal Collector (BMC)**: Runs directly on the host. It acts as a high-performance buffer and router. It is the primary "Ground Truth" for local traces.
-2. **OpenObserve**: A native single-binary backend for logs, metrics, and traces with its own UI (`o2.localhost`). Replaced the containerized LGTM stack (Z-134), removing the Colima/Docker dependency from the observability path.
-3. **Single-hop Routing**: BMC forwards all signals to OpenObserve over OTLP HTTP (`:5080/api/default`); auth is loaded from Keychain at boot.
+2. **Jaeger v2**: A native trace backend with its own UI (`jaeger.localhost`). It keeps traces in memory. Colima and Docker are not in the observability path.
+3. **Local files**: BMC writes traces, metrics, and logs to rotated OTLP JSON files. Each rotates at 10 MB with three backups.
 
 ---
 

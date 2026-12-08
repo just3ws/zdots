@@ -6,7 +6,7 @@
 #
 # This is the "scrub at the edge" cornerstone: rather than re-scrubbing telemetry
 # every time a session reads it back, the collector masks/drops sensitive values
-# on the way INTO OpenObserve, so the intelligence layer reads already-clean data.
+# on the way INTO storage, so the intelligence layer reads already-clean data.
 # Per AGENTS.md §10 the collector must never hand-author patterns — it is a
 # compiled consumer of the registry, exactly like phi_scrubber.bash/.rb.
 #
@@ -217,7 +217,7 @@ config["processors"]["transform/phi"] = {
 # "name"/"body" must compile to the bare path. Every other key is a span attribute.
 # Without this, "name" would compile to attributes["name"] and silently never match,
 # leaving the operation_name field (which carries the URL path for HTTP server spans)
-# UNSCRUBBED — a live-confirmed PHI leak (2026-06-20: /clients/8675309 in O2
+# UNSCRUBBED — a live-confirmed PHI leak (2026-06-20: /clients/8675309 in a stored
 # operation_name while http.target was correctly /clients/{id}).
 def ottl_accessor(key)
   %w[name body].include?(key) ? key : %(attributes["#{key}"])

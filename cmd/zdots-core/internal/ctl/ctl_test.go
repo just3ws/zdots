@@ -35,7 +35,7 @@ func TestStatusJSONAndDownTraceLog(t *testing.T) {
 	t.Setenv("ZDOTS_NO_OTEL", "1")
 	t.Setenv("ZDOTS_AI_PORT", "59991")
 	t.Setenv("ZDOTS_EMBED_PORT", "59992")
-	t.Setenv("ZDOTS_O2_PORT", "59993")
+	t.Setenv("ZDOTS_JAEGER_UI_PORT", "59993")
 	t.Setenv("ZDOTS_REDIS_PORT", "59994")
 
 	old := os.Stdout

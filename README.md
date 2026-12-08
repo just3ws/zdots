@@ -195,7 +195,7 @@ All components are standalone executables in `bin/`. Full tool reference: [docs/
 | `whisper-ctl` | Local transcription engine and model management |
 | `ai-query` | Guarded LLM inference with PHI scrubbing |
 | `otel-collector` | Bare-metal OTel collector and tracing pipeline |
-| `jaeger-ctl` | Native Jaeger v2 trace storage & UI (`zsvc jaeger`; replaces retired OpenObserve) |
+| `jaeger-ctl` | Native Jaeger v2 trace storage & UI (`zsvc jaeger`) |
 | `zdots-diagrams` | Build-time D2/Graphviz SVG compiler and drift checker (`build` / `check`) |
 | `secret-scan` | High-confidence credential leak detection |
 | `zdots-issue` | Agent help desk: file a bug, question, or capability request |

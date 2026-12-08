@@ -59,10 +59,10 @@ else
   _warn "OTel collector down  (otel-collector start)"
 fi
 
-if "${ZDOTDIR}/bin/openobserve-ctl" health >/dev/null 2>&1; then
-  _ok "OpenObserve up"
+if "${ZDOTDIR}/bin/jaeger-ctl" health >/dev/null 2>&1; then
+  _ok "Jaeger up"
 else
-  _warn "OpenObserve down  (openobserve-ctl start)"
+  _warn "Jaeger down  (jaeger-ctl start)"
 fi
 
 # 1.5 Knowledge Layer & Queue

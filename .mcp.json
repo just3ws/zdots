@@ -42,13 +42,6 @@
         "PATH": "${HOME}/.config/zsh/bin:${HOME}/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
       }
     },
-    "o2": {
-      "type": "stdio",
-      "command": "${HOME}/.config/zsh/bin/o2-mcp",
-      "env": {
-        "ZDOTDIR": "${HOME}/.config/zsh"
-      }
-    },
     "playwright": {
       "type": "stdio",
       "command": "npx",
@@ -57,7 +50,7 @@
         "@playwright/mcp@latest",
         "--headless",
         "--allowed-origins",
-        "https://my.localhost;https://o2.localhost;https://llama.localhost;https://zdots.localhost;http://127.0.0.1;http://localhost"
+        "https://jaeger.localhost;https://llama.localhost;https://zdots.localhost;http://127.0.0.1;http://localhost"
       ],
       "env": {
         "PATH": "${HOME}/.config/zsh/bin:${HOME}/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"

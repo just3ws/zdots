@@ -1,7 +1,7 @@
 ---
 id: otel-collector-guide
 title: "Connecting to the Local OTel Collector"
-purpose: Setup guide for routing telemetry from local applications to OpenObserve via the local OTel Collector.
+purpose: Setup guide for routing telemetry from local applications through the local OTel Collector to Jaeger and rotated local files.
 links:
   - id: architecture
     rel: related
@@ -11,7 +11,7 @@ links:
 
 # Connecting to the Local OTel Collector
 
-This machine runs a bare-metal OpenTelemetry Collector (`otelcol-contrib`) that accepts telemetry from any local application and forwards it to **OpenObserve** — a native single-binary backend for logs, metrics, and traces (UI at `o2.localhost` / `:5080`). See [openobserve](openobserve.md). The containerized LGTM stack it used to forward to was retired (Z-134).
+This machine runs a bare-metal OpenTelemetry Collector (`otelcol-contrib`) that accepts telemetry from any local application. It sends traces to **Jaeger v2**, the native trace backend (`jaeger-ctl`, `zsvc jaeger`, UI at `jaeger.localhost` or `:16686`). It writes traces, metrics, and logs to rotated local files under `~/.local/state/zsh/`.
 
 ## Quick Start
 
@@ -31,12 +31,12 @@ The collector accepts both **OTLP/gRPC** (port `4317`) and **OTLP/HTTP** (port `
 
 ### Architecture & Port Mapping
 
-Apps and the shell send to the host collector, which forwards to OpenObserve:
+Apps and the shell send to the host collector, which forwards traces to Jaeger:
 
 | Component | Layer | OTLP gRPC | OTLP HTTP | Purpose |
 |-----------|-------|-----------|-----------|---------|
 | **Host Collector** | Bare Metal (native) | `4317` | `4318` | Primary ingest for apps & shell |
-| **OpenObserve** | Bare Metal (native) | `5081` | `5080` | Final destination (logs/metrics/traces + UI) |
+| **Jaeger v2** | Bare Metal (native) | `14317` | n/a (UI `16686`) | Trace storage and query UI |
 
 **Note:** The Host Collector listens on `127.0.0.1:4318` for HTTP so browser-based applications can reach it from local development origins without exposing telemetry ingestion on the LAN.
 
@@ -73,7 +73,7 @@ grew its log to 339M. `status` surfaces the same check as `config: current|stale
 | Component | Managed by | Auto-starts | Auto-restarts |
 |-----------|-----------|-------------|---------------|
 | OTel Collector | `bin/otel-collector` | Yes (login) | Yes (`KeepAlive`) |
-| OpenObserve | `bin/openobserve-ctl` (`zsvc o2`) | Yes (login) | Yes (`KeepAlive`) |
+| Jaeger v2 | `bin/jaeger-ctl` (`zsvc jaeger`) | Yes (login) | Yes (`KeepAlive`) |
 
 ---
 
@@ -151,7 +151,7 @@ curl -X POST http://127.0.0.1:4318/v1/traces \
   }'
 ```
 
-**View in OpenObserve:** Traces tab → stream `default` → search by service name or trace_id.
+**View in Jaeger:** open `https://jaeger.localhost`, pick the service, and search. Or look up a trace by ID.
 
 ---
 
@@ -224,7 +224,7 @@ curl -X POST http://127.0.0.1:4318/v1/metrics \
   }'
 ```
 
-**View in OpenObserve:** Metrics tab → query by metric name (e.g., `http_request_duration`).
+**Where it lands:** `~/.local/state/zsh/collector-metrics.json` (OTLP JSON, 10 MB rotation). Search it by metric name, for example `jq` on `http.request.duration`.
 
 ---
 
@@ -288,7 +288,7 @@ curl -X POST http://127.0.0.1:4318/v1/logs \
 
 **Severity levels:** TRACE=1, DEBUG=5, INFO=9, WARN=13, ERROR=17, FATAL=21.
 
-**Correlating logs with traces:** Add `traceId` and `spanId` fields to the log record and they'll link automatically in OpenObserve:
+**Correlating logs with traces:** Add `traceId` and `spanId` fields to the log record. Then a search for the trace ID finds both the log lines and the trace in Jaeger:
 ```json
 {
   "timeUnixNano": "1700000000000000000",
@@ -300,7 +300,7 @@ curl -X POST http://127.0.0.1:4318/v1/logs \
 }
 ```
 
-**View in OpenObserve:** Logs tab → stream `default` → query by service or severity. Logs carrying `traceId`/`spanId` correlate to their trace.
+**Where it lands:** `~/.local/state/zsh/collector-logs.json` (OTLP JSON, 10 MB rotation). `grep <trace_id>` finds the log lines for a trace.
 
 ---
 
@@ -314,15 +314,13 @@ Your App ──OTLP/gRPC──→ Collector (127.0.0.1:4317)
                             │
 Host Metrics ──────────────→│  (CPU, memory, disk, network — every 15s)
                             │
-                            ├──→ Debug (collector log file)
-                            │
                             ├──→ Traces ──→ File (collector-traces.json, 10MB rotation)
-                            │          └──→ OpenObserve (OTLP HTTP :5080/api/default)
+                            │          └──→ Jaeger v2 (OTLP gRPC :14317)
                             │          └──→ Span Metrics (auto-generates RED metrics)
                             │
-                            ├──→ Metrics ──→ OpenObserve
+                            ├──→ Metrics ──→ File (collector-metrics.json, 10MB rotation)
                             │
-                            └──→ Logs ─────→ OpenObserve
+                            └──→ Logs ─────→ File (collector-logs.json, 10MB rotation)
 ```
 
 ### Active Collection (No App Changes Required)
@@ -330,7 +328,7 @@ Host Metrics ──────────────→│  (CPU, memory, dis
 The collector automatically scrapes:
 - **Host metrics**: CPU utilization, memory utilization, disk, filesystem, load average, network I/O, paging, and process counts (every 15s)
 
-These appear in OpenObserve → Metrics without any application instrumentation.
+These land in `collector-metrics.json` without any application instrumentation.
 
 > The `docker_stats` receiver was removed when observability went native (Z-134) —
 > Colima is no longer in the observability path. Re-add it on a box that runs
@@ -345,28 +343,29 @@ histogram series is the highest-volume metric the collector produces. The
 connector is tuned to keep it bounded:
 
 - `exemplars: false` — exemplars attach trace IDs to every histogram point and
-  were the dominant storage multiplier (~60% of the OpenObserve store, ~2 GB/day).
+  were the dominant storage multiplier (~60% of stored telemetry, ~2 GB/day).
   Jump from a metric to a trace via the trace search instead.
 - `metrics_flush_interval: 60s` (not 5s) — ~12× fewer data points per series;
   RED metrics resolve at 1 minute, which is ample for a single-developer box.
 
-All RED series and latency buckets are retained — only waste is removed. If the
-OpenObserve store grows, see `docs/storage-hygiene.md` and the `/telemetry-volume`
-runbook before reaching for shorter retention.
+All RED series and latency buckets are retained — only waste is removed. If
+stored telemetry grows, see `docs/storage-hygiene.md` and the `/telemetry-volume`
+runbook.
 
 ## Viewing Your Data
 
-- **OpenObserve:** https://o2.localhost (or http://127.0.0.1:5080) — login `root@zdots.local`, password in Keychain (`openobserve-ctl creds --show-password`)
-  - **Traces:** Traces tab → stream `default` → search by service name or trace_id
-  - **Logs:** Logs tab → stream `default` → query by service or severity
-  - **Metrics:** Metrics tab → query by metric name
-  - **Correlations:** logs carry `traceId`/`spanId`, so a log links to its trace
+- **Jaeger:** https://jaeger.localhost (or http://127.0.0.1:16686). No login.
+  - **Traces:** pick a service and search, or look up a trace by ID.
+- **Logs:** `~/.local/state/zsh/collector-logs.json`. Search by service, severity, or trace ID.
+- **Metrics:** `~/.local/state/zsh/collector-metrics.json`. Search by metric name.
+- **Correlations:** logs carry `traceId`/`spanId`, so a trace ID finds both the trace and its logs.
 
 ## Validate the whole pipeline
 
 `otel-smoke --verify` emits one correlated scenario across all three pillars
 (5-span trace with events/link/error, gauge+counter+histogram metrics, and wide
-trace-correlated logs) and confirms it landed in OpenObserve.
+trace-correlated logs). It then confirms the trace is in Jaeger and its logs are
+in `collector-logs.json`.
 
 ## Lifecycle
 
@@ -375,7 +374,7 @@ The collector is managed as a macOS `launchd` service for reliability and persis
 | Component | Managed by | Auto-starts | Auto-restarts |
 |-----------|-----------|-------------|---------------|
 | OTel Collector | `bin/otel-collector` (`launchd`) | Yes (login) | Yes (`KeepAlive`) |
-| OpenObserve | `bin/openobserve-ctl` (`launchd`) | Yes (login) | Yes (`KeepAlive`) |
+| Jaeger v2 | `bin/jaeger-ctl` (`launchd`) | Yes (login) | Yes (`KeepAlive`) |
 
 ### Management Commands
 

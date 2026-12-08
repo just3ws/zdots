@@ -34,14 +34,14 @@ workflow and remove an item only after verifying another durable copy exists.
 The `com.zdots.log-rotate` LaunchAgent rotates service logs daily at 03:15.
 `log-rotate` compresses each log, truncates the active file in place (no service
 restart), and prunes compressed rotations older than 30 days. Daily rotation
-keeps high-volume OpenObserve logs from growing beyond the doctor's 100 MB
+keeps high-volume service logs from growing beyond the doctor's 100 MB
 warning between weekly runs.
 
 Inspect or rotate a service log manually when needed:
 
 ```sh
-log-rotate openobserve --dry-run  # preview; exits 1 by contract
-log-rotate openobserve            # preserve compressed archive, truncate active log
+log-rotate otel-collector --dry-run  # preview; exits 1 by contract
+log-rotate otel-collector            # preserve compressed archive, truncate active log
 ```
 
 Use `zdots-storage` to monitor the combined Logs/Diags bucket. Do not delete
@@ -196,28 +196,22 @@ To avoid false alarms when triaging storage:
 2. **Virtual Machines & Caches:** Use `ls -ls` (allocated blocks $\times$ 512B) or `du -sh` on `~/.colima` to verify physical footprint vs virtual ceiling.
 3. **Platform Multi-Bucket View:** Run `zdots-storage` for verified, bucket-level telemetry across models, docker, ingest buffers, tool caches, and logs.
 
-### OpenObserve (logs/metrics/traces)
+### Telemetry (traces, metrics, logs)
 
-Observability is native now (the containerized LGTM stack was retired, Z-134).
-OpenObserve self-trims via `ZDOTS_O2_RETENTION_DAYS` — **3 days** on home, **2
-days** enforced on work (`.zdots.work`, the hotter/PHI-adjacent box). Its data
-dir is `${XDG_DATA_HOME:-~/.local/share}/openobserve`. To wipe and start fresh:
+Observability is native. Jaeger v2 keeps traces in memory (`max_traces: 50000`
+in `etc/jaeger.yaml`), so a restart clears them and they use no disk. The OTel
+Collector writes traces, metrics, and logs to `~/.local/state/zsh/collector-*.json`.
+Each file rotates at 10 MB and keeps three backups, so the set stays bounded.
+To start fresh, restart Jaeger:
 
 ```sh
-openobserve-ctl reinit   # disposable telemetry; recreates root from Keychain
+zsvc restart jaeger   # disposable traces; new spans flow again right away
 ```
 
-See [openobserve](openobserve.md).
-
-Only do this when historical traces/logs are not needed. OTel spans from
-the current session will resume flowing immediately after restart.
-
-**If the store is large, retention is a ceiling, not a brake — suspect ingest
-volume.** A derived spanmetrics histogram (`traces_span_metrics_*_bucket`) once
-reached 10 GB (~60% of the store) at ~2 GB/day (Z-156); the fix was source-level
-connector tuning, not shorter retention. `zdots-doctor` warns when the store
-exceeds `ZDOTS_O2_SIZE_WARN_GB` (default 8). Diagnose and tune with the
-`/telemetry-volume` runbook.
+**If telemetry volume is high, suspect ingest volume.** A derived spanmetrics
+histogram (`traces_span_metrics_*_bucket`) once reached 10 GB (~60% of stored
+telemetry) at ~2 GB/day (Z-156). The fix was source-level connector tuning.
+Diagnose and tune with the `/telemetry-volume` runbook.
 
 ---
 
@@ -294,8 +288,8 @@ llama-ctl model-prune
 - `docker-reclaim` without `-f` is always safe — prints usage only, no writes.
 - `fstrim` step requires Colima to be running. Skips if Colima unavailable.
 - Volume prune in `docker-reclaim` removes **all** unused volumes including named
-  ones. (Observability no longer uses Docker volumes — OpenObserve stores data on
-  the host filesystem under `~/.local/share/openobserve`.)
+  ones. (Observability uses no Docker volumes. Jaeger keeps traces in memory and
+  the collector writes files under `~/.local/state/zsh`.)
 - Model prune uses `ZDOTS_AI_PROFILE` to determine which model to keep.
   Verify the right profile is active before pruning.
 - `bin/docker-reclaim` source: inspect for exact prune order if uncertain.

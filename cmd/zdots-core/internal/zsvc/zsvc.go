@@ -1080,7 +1080,7 @@ func probeHealthy(c envCtx, s svcDesc) bool {
 	switch s.Name {
 	case "llama", "embed":
 		return httpOK(s.Endpoint+"/health", 3*time.Second)
-	case "o2", "status":
+	case "status":
 		return httpOK(s.Endpoint+"/healthz", 3*time.Second)
 	case "jaeger", "gemstash":
 		return httpOK(s.Endpoint+"/", 3*time.Second)

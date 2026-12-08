@@ -327,9 +327,9 @@ curl -v http://127.0.0.1:11500/health
 If launchd says running but health fails, the model may still be loading. Wait a
 few seconds, then check logs.
 
-## 6. Observability (OpenObserve)
+## 6. Observability (Jaeger)
 
-### No traces/logs in OpenObserve
+### No traces in Jaeger or no logs in the collector files
 
 Check the host collector first:
 
@@ -342,13 +342,13 @@ otel-collector logs
 Check the backend, then validate the pipeline end to end:
 
 ```sh
-zsvc status o2          # OpenObserve up + healthy?
-zsvc diag o2            # status + health + launchd + recent log
-otel-smoke --verify     # emit a correlated batch; confirm it landed in O2
+zsvc status jaeger      # Jaeger up + healthy?
+zsvc diag jaeger        # status + health + launchd + recent log
+otel-smoke --verify     # emit a correlated batch; confirm it landed in Jaeger and the log file
 ```
 
-If the collector logs show 401s from the OpenObserve exporter, its OTLP auth is
-stale — restart so it re-reads the Keychain password: `otel-collector restart`.
+If the collector logs show export errors to `127.0.0.1:14317`, Jaeger is down or
+restarting. Start it with `zsvc start jaeger`.
 
 Use `127.0.0.1`, not `localhost`, for OTLP clients:
 

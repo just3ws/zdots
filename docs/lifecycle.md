@@ -37,7 +37,7 @@ graph TD
         Registry --> Llama[llama-server]
         Registry --> Embed[llama-embed]
         Registry --> OTel[otel-collector]
-        Registry --> O2ctl[openobserve-ctl]
+        Registry --> Jaegerctl[jaeger-ctl]
         Registry --> Colima[colima]
         Registry --> Nginx[nginx]
         Registry --> PG[postgres]
@@ -45,8 +45,8 @@ graph TD
     end
 
     subgraph "Infrastructure Layer"
-        O2[OpenObserve: logs/metrics/traces]
-        O2ctl --> O2
+        Jaeger[Jaeger v2: traces + UI]
+        Jaegerctl --> Jaeger
         PG --> DB[(PostgreSQL: my)]
         Redis --> Cache[(Redis: analytics)]
         Nginx --> Proxy[Local .local URLs]
@@ -64,7 +64,7 @@ Services do not live in isolation. They form a web of horizontal dependencies.
 | **zdots-ctx** (Brain) | Postgres | Stores knowledge and methodologies. |
 | **zdots-ask** (AI) | llama-server | Performs local inference. |
 | **zdots-ask** (Context) | zdots-ctx | Hydrates prompts with brain context. |
-| **otel-collector** | OpenObserve (`o2`) | Exports logs/metrics/traces via OTLP. |
+| **otel-collector** | Jaeger (`jaeger`) | Exports traces via OTLP gRPC; writes logs and metrics to rotated local files. |
 | **zsvc health** | nginx | Probes local routing endpoints. |
 | **ztask** | Postgres | Tracks task state and shell history links. |
 | **agent-guide** | All Services | Advertises endpoints to AI agents. |

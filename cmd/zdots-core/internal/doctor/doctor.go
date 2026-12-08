@@ -928,7 +928,7 @@ func checkObservability(cfg envConfig) *sectionResult {
 		if strings.Contains(txt, "file/logs:") && strings.Contains(txt, "file/metrics:") && !retiredRe.MatchString(txt) {
 			s.passLine("collector  exports to rotated local files")
 		} else {
-			s.warnLine("collector  config still references retired O2/LGTM exporter")
+			s.warnLine("collector  config still references a retired exporter")
 			s.fix("route etc/otel-collector.yaml pipelines to rotated local file exporters")
 		}
 	}

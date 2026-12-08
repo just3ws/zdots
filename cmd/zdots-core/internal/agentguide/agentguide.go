@@ -532,7 +532,7 @@ nginx path-to-upstream routing, internal ports, and service interconnections.
                             runnable example, and dependencies per service —
                             for any tool/agent deciding what to call and how
 
-Registered services (11 managed): llama, embed, otel, o2, colima, nginx,
+Registered services (11 managed): llama, embed, otel, jaeger, colima, nginx,
 postgres, redis, worker, status (zdots-statusd), gemstash.
 
 Log rotation (when a service log grows large):

@@ -3,7 +3,7 @@
 
 _otel-smoke() {
   _arguments \
-    '--verify[confirm the batch landed in OpenObserve]' \
+    '--verify[confirm the batch landed in Jaeger and the log file]' \
     '--service[service.name to tag the batch]:service name:' \
     '--endpoint[collector OTLP HTTP base URL]:url:' \
     '(-h --help)'{-h,--help}'[show help]'

@@ -98,7 +98,7 @@ Establish **`etc/defaults.env`** as the single source of truth for canonical por
 
 All four pillars are implemented and verified:
 - **Centralized Defaults (`etc/defaults.env`):** Single POSIX source of truth loaded by Shell (`env.sh`), Go (`cmd/zdots-core/internal/config` across 8 packages), and Ruby (`lib/zdots/config.rb` across `db_url`, `manifest`, `ai/client`).
-- **Versioned Service Surface (`zdots.surface.v1`, `Z-184` + `Z-273`):** Published in `capabilities --json` (excluding retired OpenObserve); peer attestation reads `ADOTS_PEER_CAPS=32/32`.
+- **Versioned Service Surface (`zdots.surface.v1`, `Z-184` + `Z-273`):** Published in `capabilities --json`; peer attestation reads `ADOTS_PEER_CAPS=32/32`.
 - **Tenant CLI SDK (`lib/sdk/`, `Z-185`) & Portable LaunchAgent (`Z-263`):** `cli-help.bash`, `cli-audit.bash`, `docker-host.bash`, `docs/tenant-sdk.md`, and `log-rotate --install-agent`.
 - **`bin/` → `libexec/` Diet (33 internals moved):** `bin/` reduced from 121 → 88 executables, including moving `zdots-core` to `libexec/zdots-core` with all 13 Tier-1 symlinks retargeted. Remaining `bin/` entries are Tier-1 public commands or externally wired LaunchAgent/SwiftBar/MCP entrypoints; stopping here avoids diminishing-returns churn across `$HOME`.
 

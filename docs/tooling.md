@@ -263,7 +263,7 @@ opens a plain shell for broadcast); the tmux config and its README are in adots
 | `lazydocker` | `lzd` | TUI for Docker containers and images |
 | `docker` / `docker-compose` | `docker compose up` | Container management |
 | `otel-collector` | `bin/otel-collector start` | Bare-metal OTel collector (managed, not Homebrew) |
-| `jaeger-ctl` | `zsvc start jaeger` | Bare-metal Jaeger v2 trace storage & UI (`:16686`, OTLP gRPC `:14317`; replaces retired OpenObserve) |
+| `jaeger-ctl` | `zsvc start jaeger` | Bare-metal Jaeger v2 trace storage & UI (`:16686`, OTLP gRPC `:14317`) |
 | `zdots-diagrams` | `zdots-diagrams build` / `zdots-diagrams check` | Compile and drift-check build-time D2/Graphviz SVGs (`docs/diagrams/*.{d2,dot}` → `docs/diagrams/svg/*.svg`) |
 | `zsvc` | `bin/zsvc health --json` / `bin/zsvc logs all --json` | Unified service registry, machine-readable health, and consolidated log sources |
 | `zsvc map` | `bin/zsvc map --json` | "You are here" discovery card per service — purpose, API kind, auth, health path, runnable example, dependencies; for external tools/AI adopting a service |

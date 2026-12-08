@@ -23,7 +23,7 @@ flowchart TB
         zdotsctl --> zsvc
         zsvc --> llamactl["llama-ctl\nAI + embed"]
         zsvc --> otelctl["otel-collector\nhost collector"]
-        zsvc --> o2ctl["openobserve-ctl\nobservability backend"]
+        zsvc --> jaegerctl["jaeger-ctl\ntrace backend"]
         zsvc --> nginxctl["nginx-ctl\nreverse proxy"]
     end
 
@@ -70,11 +70,11 @@ flowchart TB
     subgraph Observability["Observability Pipeline ⑤"]
         otelexport["OTLP export\n(shell spans, AI spans)"]
         otelcollector["otel-collector\nhost agent"]
-        openobserve["OpenObserve\nstorage + UI"]
+        jaeger["Jaeger v2\ntrace storage + UI"]
         otelexport --> otelcollector
-        otelcollector --> openobserve
+        otelcollector --> jaeger
         otelctl --> otelcollector
-        o2ctl --> openobserve
+        jaegerctl --> jaeger
     end
 
     subgraph History["History Capture ⑥"]
@@ -137,7 +137,7 @@ flowchart TB
 | ② | **PHI Boundary** | `lib/phi_scrubber.bash` + `lib/ai_boundary.bash` | Every AI call, every history hook | `bin/zdots-phi-scrub` (Go/RE2), `etc/phi-patterns.yaml` |
 | ③ | **Knowledge Layer** | `bin/zdots-ctx` | Shell scripts, `ctx-mcp`, `ztask done` | `context-engine` (Rails) → PostgreSQL |
 | ④ | **MCP Transport** | `bin/ctx-mcp` | MCP-capable agents (Gemini, Pi, Aider) | stdio JSON-RPC 2.0 → `zdots-ctx` |
-| ⑤ | **Observability Export** | OTLP / `otel-collector` | All shell spans, AI spans, service health | `otel-collector` → OpenObserve |
+| ⑤ | **Observability Export** | OTLP / `otel-collector` | All shell spans, AI spans, service health | `otel-collector` → Jaeger + rotated local files |
 | ⑥ | **History Capture** | `conf.d/55-phi-history.zsh` | Every interactive command | PHI scrub → SQLite (`command_runs`, `shell_hook_metrics`) + atuin + Redis |
 | ⑦ | **Intelligence Layer** | `bin/history-intelligence` | `zmorning`, AI agents, hooks/CI (`--gate`) | reads `command_runs` + `shell_hook_metrics` + atuin → synthesized report (human + `--json`) |
 
