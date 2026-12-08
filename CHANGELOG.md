@@ -57,6 +57,43 @@ content.
 - *(omp)* Link global rtk extension into isolated zomp profiles
 - *(omp)* Configure hybrid role defaults with apple/on-device smol
 - *(ai)* Support macOS 27 fm available in apple-fm and add --apfel/--gateway to ai-query
+- *(zdots-core)* Add multicall Go binary and port capabilities
+- *(zdots-core)* Port zdots-storage and embed in capabilities
+- *(zdots-core)* Port zdots-status to Go multicall binary
+- *(zdots-core)* Port agent-guide to Go multicall binary
+- *(zdots-core)* Add shared ctlstatus package for agent-guide and zdots-status
+- *(zdots-core)* Add native OTLP/HTTP span tracing
+- *(zdots-core)* Port zdots-doctor to Go with OTLP tracing
+- *(zdots-core)* Port zdots-logs to Go with OTLP tracing
+- *(zdots-core)* Port zdots-ctl to Go with OTLP tracing
+- *(zdots-core)* Port zsvc to Go with OTLP tracing
+- *(zdots-core)* Port zdots-statusd to Go with OTLP tracing
+- *(zdots-core)* Port llama-caps to Go with OTel tracing
+- *(zdots-core)* Port zdots-o2-query to Go with OTel tracing
+- *(zdots-core)* Port zdots-swiftbar to Go with OTel tracing
+- *(zdots-core)* Port zdots-hygiene to Go with OTel tracing
+- *(doctor,swiftbar)* Host accept list and a truthful menu-bar pulse
+- *(brew)* Add GitHub Desktop to the common casks
+- *(tx)* One way into tmux sessions from a shell, inside tmux, or a terminal launch
+- *(completion)* Every zdots command completes
+- *(docs)* YARD coverage of lib/ with a ratchet
+- *(typecheck)* RBS gate and coverage ratchet in make check
+- *(yazi)* File manager with previews; iTerm2 integration inside tmux
+- *(version)* Add zdots --version, self-validation, and align Astronomicon to 0879026.M3
+- *(sanitize)* Add zdots-sanitize scanner, man page, completion, and docs
+- *(version)* Support adots surface manifest (ADR-0004) and bump Ruby to 4.0.10
+- *(platform)* ADR-0005 Phase 1 — centralized defaults, zdots.surface.v1, honest attestation
+- *(platform)* ADR-0005 Phase 2 — Tenant SDK, Go config consolidation, portable plist
+- *(platform)* Add Platform Constitution, Local & Untracked Contracts in doctor, iTerm2 bootstrap alignment
+- *(upgrade)* Safe mode by default; upgrade --full runs everything
+- *(upgrade)* The host picks the mode; holds and work-host limits always apply
+- *(platform)* Modernize capabilities, Jaeger lifecycle, and build-time D2 diagrams
+- *(otel)* Add memory_limiter, expand spanmetrics, preserve service.name, and scrub db.query.text
+- *(otel)* Filter SolidQueue poll noise and add job.status to spanmetrics
+- *(panoramic)* Claude sees the skills; panoramic-view is the one source and says when it can't run (#65)
+- *(nginx)* Track the nogon vhost and retire hister hosts on deploy
+- *(search,cli)* Add zdots-search verb, fix nogon-sync, and restore libexec ergonomics
+- *(zsvc)* Register nogon search service in svc-registry and zdots-core (Z-379)
 
 ### 🐛 Bug Fixes
 
@@ -93,15 +130,44 @@ content.
 - *(llama)* Installs always load the service; model checks fail closed
 - *(omp)* Export broker env in omp-gateway-ctl and honor PI_CODING_AGENT_DIR in zomp
 - *(aliases)* Unshadow system, Homebrew, and zdots commands
+- *(ruby-audit)* Support Ruby 4.0 json default gem and Prism parser
+- *(zdots)* Harden dispatcher, restore TTY cd wrapper, and refresh man pages
+- *(zdots-core)* Align ctlstatus, status, statusd, and ctl with Jaeger
+- *(zdots-core)* Align capabilities and agent-guide with Jaeger
+- *(zsvc,tests)* Add jaeger svc-map metadata and update compiled capabilities tests
+- *(otel-collector)* Verify the release tarball against pinned sha256
+- *(update-local)* Machine-local phase skips; never upgrade brew on work
+- *(capabilities)* Let the environment win over the .zdots.env manifest
+- *(jaeger)* Bind the query gRPC API to loopback
+- *(phi-history)* Don't warn on the resident scrubber's cold start
+- *(swiftbar)* Never-set-up transcription stays quiet without whisper-cli
+- *(index-tools)* Never run commands without a safe --help
+- *(check)* Judge the Brewfile update-local installs from
+- *(man)* Man pages lint clean and never capture a real run
+- *(bootstrap)* Give the adots bare clone a fetch rule
+- *(statusd)* Palette values no longer carry the YAML comment
+- *(brain)* Include dotenv in Ruby self-heal canary for Ruby 4.0.10 callers
+- *(iterm2)* Restore tmux-aware shell integration replaced in ed662be (#64)
+- *(search)* Rename hister to nogon and fix the sync tool's path (Z-375) (#67)
 
 ### 💼 Other
 
 - *(phi-scrub)* Refresh runtime binary
+- Add Kanagawa Lotus as the light variant of Wave
+- Drop diff-so-fancy; delta is the one diff pager
+- Remove Nord; Kanagawa is the one terminal family
+- Write the Alfred themes as .alfredappearance files
+- Load direnv before the instant prompt
+- Z-370 env_posix test 5 reads the real adots profile
+- *(upgrade)* Integrate host-aware safety defaults
 
 ### 🚜 Refactor
 
 - *(docs)* Remove stale audit and narrative artifacts
 - *(platform)* Decouple core tiers, retire bus/jaeger, parameterize loopback ports, and wire ztranscribe plugin
+- *(cli)* ADR-0005 Phase 3 Batch 1 — create libexec/ and move 12 Tier-2 internals
+- *(platform)* ADR-0005 Phase 3 Batch 2 — Ruby Zdots::Config + 9 more libexec/ moves
+- *(cli)* ADR-0005 Phase 3 Batch 3 — move zdots-core + 11 internals to libexec/, complete ADR-0005
 
 ### 📚 Documentation
 
@@ -174,6 +240,43 @@ content.
 - *(agents)* Document OMP primary AI surface and Home/Work agent integration
 - *(omp)* Add work investigation checklist, antigravity-cli note, and Z-368
 - *(omp)* Clarify antigravity-cli OAuth deprecation in OMP
+- *(platform)* Align 7-surface Astronomicon docs and drop retired :7025 route
+- *(routing)* Clarify on-demand jaeger.localhost and unreachable dev.my.local
+- *(routing)* Remove deprecated my.local and dev.my.local hosts
+- *(routing)* Mark www.lan.just3ws.com active in routing and topology
+- *(rtk)* Align AGENTS.md §2 with Gemini BeforeTool hooks
+- *(work)* Document ongoing pull and update-local workflow
+- *(work)* Document Go toolchain and zdots-core binary adoption
+- *(work)* Document 13 zdots-core symlinks, host-arch fallback, and jaeger route
+- *(tmux)* Align tx --landing and Ctrl-Space prefix docs
+- *(tmux)* The prefix is Ctrl-b again; no macOS shortcut to disable
+- Diff-so-fancy is run by hand; delta is the configured pager
+- The iTerm profile holds both colour sets; nothing is imported
+- *(groma)* Refresh zdots-core architecture map after ADR-0005
+- *(constitution)* Refine enforcement matrix, coordination protocol, and manifest-driven doctor beacon
+- Record @just3ws-mike channel consolidation and add FUNDING.yml
+- *(ai)* Document local model architecture
+- Remove personal account-hygiene GIFs and employer/work playbooks from public repo
+- Generalize restricted-host guidance and remove TMI work specifics
+- *(agents)* State Mike Hall (just3ws) as sole author across CLAUDE.md and AGENTS.md
+- *(principles)* Restore Snake in a Can (#63)
+- *(research)* Local search index strategy and design lenses (NIST, connascence, cognitive complexity) (#66)
+- *(principles)* Gates and Waits, Panoramic View's model applied to work (#68)
+- *(templates)* PSGOI brief and PR template, shared with vdots and adots
+
+### ⚡ Performance
+
+- *(phi-history)* Start the resident scrubber with the shell; idle out after 8h
+- *(shell)* Eliminate per-command hook overhead and sync 3-repo docs
+
+### 🧪 Testing
+
+- *(agent-guide)* Match parameterized status URL in discovery check
+- *(log-rotate)* Use a temp HOME for the com.my.* plist test
+- *(update-local)* Isolate the dry-run logging test from the host's skip list
+- Gates fail, not skip, when their tool is missing
+- *(completion)* Restore the #compdef header check
+- *(env)* The Brewfile.home default ignores the machine's adots profile
 
 ### ⚙️ Miscellaneous Tasks
 
@@ -216,6 +319,21 @@ content.
 - *(backlog)* File Z-361 — local AI modernization for the 16 GB baseline
 - *(backlog)* Mark Z-361.01 done
 - *(backlog)* Pause Z-361; file Z-365 high-port nginx (deferred)
+- *(release)* Bump Astronomicon to 0873026.M3
+- *(prune)* Remove stale experiments/mlx and docs/karpathy
+- *(hooks)* Run secret-scan and zdots-graph-audit in pre-commit
+- *(core,security)* Verify zdots-core host runnability, fix pg detail, and update ruby-audit lock
+- *(docs)* Drop leftovers of the removed MCP register commands
+- *(docs)* Remove the orphaned config schema
+- *(brew)* Pair kubernetes-cli with colima in Brewfile.common
+- *(version)* Align Astronomicon beacon to 0893026.M3
+- *(observability)* Purge retired OpenObserve (o2) stack in favor of Jaeger v2
+- *(version)* Align Astronomicon beacon to 0909026.M3
+- *(platform)* Fix check/docs/RBS/YARD drift and align Astronomicon 0931026.M3
+- *(lint,backlog)* Fix SC2337 shellcheck warnings and commit pending backlog/config updates
+- *(observability)* Purge retired OpenObserve (o2) references
+- *(backlog)* Close Z-376 and archive Z-339
+- *(mcp,search)* Align .mcp.json nogon origin, endpoint env, and MCP contract test
 ## [0668026.M3] - 2026-09-01
 
 ### 🚀 Features
@@ -871,7 +989,7 @@ content.
 - *(observability)* Tune spanmetrics at source + work retention + drift guard (Z-156)
 - *(doctor)* Don't abort on unversioned adots (unblocks all sections)
 - *(help)* Correct command-qc man convention; move openobserve-ctl to §8
-- *(help)* Complete §8 move — .Dt header, skill, cross-refs (amends 2bc1b6c)
+- *(help)* Complete §8 move — .Dt header, skill, cross-refs (amends 7d86cb5)
 - *(upgrade)* Silence pnpm build-scripts and npm allow-scripts warnings
 - *(upgrade-node)* Silence pnpm build-scripts and npm allow-scripts warnings
 - *(upgrade-ai)* Drop redundant --allow-scripts flag now covered by .npmrc
@@ -1381,7 +1499,7 @@ content.
 - *(z-188)* Reprocess CLI wiring/guard smoke test; record P1 verification
 - *(Z-221)* Register zdots-search in docs contract test suite
 - *(e2e)* Fix stale methodology-slug assertion (Z-239, dup Z-206)
-- *(svc-registry)* Expected managed set is eleven services since c55adbdbd
+- *(svc-registry)* Expected managed set is eleven services since bfbffa54b
 - Repair 11 stale/environment-brittle assertions blocking bin/check
 - *(docs-contract)* Register this session's 6 new commands, fix dir false-positive
 
@@ -1490,7 +1608,7 @@ content.
 - *(backlog)* Mark Z-198 done
 - *(backlog)* Reconcile z-199 against landed transform mechanism
 - *(backlog)* Track transcribe stitch validation + deferred cuts
-- *(backlog)* Z-202 done — zdots-brain Ruby self-heal (fixed in 087ea3d)
+- *(backlog)* Z-202 done — zdots-brain Ruby self-heal (fixed in 7a83a96)
 - *(bootstrap)* Add just3ws.localhost to mkcert SAN list
 - *(cc)* Allowlist zdots doctor + log show read-only commands
 - *(cc)* Promote mandoc + zdots-phi-scrub read-only wildcards
@@ -1533,7 +1651,7 @@ content.
 - *(backlog)* Weekly triage — close Z-182/Z-242/Z-243/Z-246, evidence on Z-228/Z-250/Z-260
 - *(claude)* Allowlist 10 read-only command patterns from transcript frequency audit
 - *(backlog)* Z-246 follow-up note
-- *(backlog)* Close Z-196 (adots -ga fix d98b357) + Z-178 (cl cc-burn gate 96942d1); re-scope Z-224 to zdots-work layer
+- *(backlog)* Close Z-196 (adots -ga fix d98b357) + Z-178 (cl cc-burn gate 968f860); re-scope Z-224 to zdots-work layer
 - *(backlog)* Z-196 follow-up note — PATH fix, attestation 26/32
 - *(ruby-audit)* Bump json 2.19.7 -> 2.21.2 (Dependabot #17, CVE-2026-54696)
 - *(backlog)* Close Z-196 (adots -ga fix d98b357) + Z-178 (cl cc-burn gate a1eae3f); re-scope Z-224 to zdots-work layer

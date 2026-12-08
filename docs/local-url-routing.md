@@ -1,6 +1,6 @@
 # Local URL Routing (nginx)
 
-- **Applies to version:** `0931026.M3`
+- **Applies to version:** `0936026.M3`
 - **Last verified:** `2026-11-28`
 - **Reconfirm by:** `2027-02-26`
 
