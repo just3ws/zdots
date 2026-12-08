@@ -159,8 +159,14 @@ func loadCtx(zdotdirOverride string) envCtx {
 	jaegerHost := bracketIPv6(envOr("ZDOTS_JAEGER_HOST", "127.0.0.1"))
 	stHost := bracketIPv6(envOr("ZDOTS_STATUS_HOST", "127.0.0.1"))
 	gsHost := bracketIPv6(envOr("ZDOTS_GEMSTASH_HOST", "127.0.0.1"))
+	srHost := bracketIPv6(envOr("ZDOTS_SEARCH_HOST", "127.0.0.1"))
 	rdHost := bracketIPv6(envOr("ZDOTS_REDIS_HOST", "127.0.0.1"))
 	gsPort := envOr("ZDOTS_GEMSTASH_PORT", "9292")
+	srPort := envOr("ZDOTS_SEARCH_PORT", "4433")
+	srLabel := brewLabel(home, "nogon")
+	if !fileExists(filepath.Join(home, "Library", "LaunchAgents", srLabel+".plist")) && fileExists(filepath.Join(home, "Library", "LaunchAgents", "sh.brew.hister.plist")) {
+		srLabel = "sh.brew.hister"
+	}
 
 	svcs := []svcDesc{
 		{
@@ -273,6 +279,16 @@ func loadCtx(zdotdirOverride string) envCtx {
 			HealthPolicy: "registered",
 			Purpose:      "RubyGems caching proxy + private gem host", APIKind: "http", Auth: "none (loopback-trusted)",
 			HealthPath: "/", Example: fmt.Sprintf("curl -s http://127.0.0.1:%s/", gsPort),
+		},
+		{
+			Name: "search", Display: "nogon", Label: srLabel,
+			Log: filepath.Join(brew, "var", "log", "hister.log"), Ctl: "zdots-search",
+			Endpoint: envOr("ZDOTS_SEARCH_ENDPOINT", fmt.Sprintf("http://%s:%s", srHost, srPort)),
+			Type:     "plist", Managed: true, Aliases: []string{"nogon", "hister", "local-search"},
+			Start: "start", Stop: "stop", Restart: "restart", Status: "status", Health: "status",
+			HealthPolicy: "registered",
+			Purpose:      "Local full-text search index (Nogon)", APIKind: "http", Auth: "none (loopback-trusted)",
+			HealthPath: "/", Example: fmt.Sprintf("zdots search status # %s", srPort),
 		},
 	}
 
@@ -562,6 +578,7 @@ var localURLs = []struct{ name, url string }{
 	{"jaeger.localhost", "https://jaeger.localhost/"},
 	{"zdots.localhost", "https://zdots.localhost/healthz"},
 	{"gemstash.localhost", "https://gemstash.localhost/"},
+	{"nogon.localhost", "https://nogon.localhost/"},
 }
 
 func cmdHealth(c envCtx, args []string, tr *otel.Tracer, parent *otel.Span) int {
@@ -1082,7 +1099,7 @@ func probeHealthy(c envCtx, s svcDesc) bool {
 		return httpOK(s.Endpoint+"/health", 3*time.Second)
 	case "status":
 		return httpOK(s.Endpoint+"/healthz", 3*time.Second)
-	case "jaeger", "gemstash":
+	case "jaeger", "gemstash", "search":
 		return httpOK(s.Endpoint+"/", 3*time.Second)
 	case "nginx":
 		client := &http.Client{Timeout: 3 * time.Second}

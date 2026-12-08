@@ -123,6 +123,7 @@ _otel_host="${ZDOTS_OTEL_HOST:-127.0.0.1}"; [[ "$_otel_host" == *:* ]] && _otel_
 _jaeger_host="${ZDOTS_JAEGER_HOST:-127.0.0.1}"; [[ "$_jaeger_host" == *:* ]] && _jaeger_host="[$_jaeger_host]"
 _st_host="${ZDOTS_STATUS_HOST:-127.0.0.1}"; [[ "$_st_host" == *:* ]] && _st_host="[$_st_host]"
 _gs_host="${ZDOTS_GEMSTASH_HOST:-127.0.0.1}"; [[ "$_gs_host" == *:* ]] && _gs_host="[$_gs_host]"
+_sr_host="${ZDOTS_SEARCH_HOST:-127.0.0.1}"; [[ "$_sr_host" == *:* ]] && _sr_host="[$_sr_host]"
 _rd_host="${ZDOTS_REDIS_HOST:-127.0.0.1}"; [[ "$_rd_host" == *:* ]] && _rd_host="[$_rd_host]"
 _pg_ver="${ZDOTS_POSTGRES_VERSION:-18}"
 _pg_db="${ZDOTS_DATABASE_URL:-postgresql://zdots_rw@/my}"
@@ -140,11 +141,16 @@ _svc_reg "postgres|postgresql@${_pg_ver}|$(zdots_brew_label "postgresql@${_pg_ve
 _svc_reg "redis|redis|$(zdots_brew_label redis)|${_SVC_REG_BREW}/var/log/redis.log||${_rd_host}:${ZDOTS_REDIS_PORT:-6379}|plist|1|cache kv||start|stop|restart|status|health|||zdots_probe_redis|registered|services"
 _svc_reg "worker|zdots-worker|com.zdots.worker|${_SVC_REG_STATE}/zdots-worker.log|zdots-worker|jobs queue (${_pg_db})|launchd|1|jobs brain-worker|install|start|stop|restart|status|health|logs||zdots_probe_worker|registered|core"
 _svc_reg "status|zdots-statusd|com.zdots.statusd|${_SVC_REG_STATE}/zdots-statusd.log|zdots-statusd-ctl|http://${_st_host}:${ZDOTS_STATUS_PORT:-11600}|launchd|1|statusd statusd-ctl control-plane dashboard|install|start|stop|restart|status|health|logs||zdots_probe_status|registered|services"
+_sr_label="$(zdots_brew_label nogon)"
+if [[ ! -f "$HOME/Library/LaunchAgents/${_sr_label}.plist" && -f "$HOME/Library/LaunchAgents/sh.brew.hister.plist" ]]; then
+  _sr_label="sh.brew.hister"
+fi
 _svc_reg "gemstash|gemstash|com.zdots.gemstash|${_SVC_REG_STATE}/gemstash.log|gemstash-ctl|http://${_gs_host}:${ZDOTS_GEMSTASH_PORT:-9292}|launchd|1|gems gem-cache rubygems gem-proxy|install|start|stop|restart|status|health|logs||zdots_probe_gemstash|registered|services"
+_svc_reg "search|nogon|${_sr_label}|${_SVC_REG_BREW}/var/log/hister.log|zdots-search|${ZDOTS_SEARCH_ENDPOINT:-http://${_sr_host}:${ZDOTS_SEARCH_PORT:-4433}}|plist|1|nogon hister local-search||start|stop|restart|status|health|||zdots_probe_search|registered|services"
 # Health-only platform services (not zsvc lifecycle-managed):
 _svc_reg "ctx|zdots-ctx|||zdots-ctx|postgres|derived|0|intelligence|||||||||zdots_probe_ctx|required|core"
 
-unset _ai_host _embed_host _otel_host _jaeger_host _st_host _gs_host _rd_host _pg_ver _pg_db
+unset _ai_host _embed_host _otel_host _jaeger_host _st_host _gs_host _sr_host _sr_label _rd_host _pg_ver _pg_db
 
 # ── Lookups ─────────────────────────────────────────────────────────────────
 
@@ -235,6 +241,10 @@ zdots_probe_status() {
 
 zdots_probe_gemstash() {
   curl -sf --max-time 3 "${ZDOTS_SVC_ENDPOINT[gemstash]}/" >/dev/null 2>&1
+}
+
+zdots_probe_search() {
+  curl -sf --max-time 3 "${ZDOTS_SVC_ENDPOINT[search]}/" >/dev/null 2>&1
 }
 
 zdots_probe_ctx() {
