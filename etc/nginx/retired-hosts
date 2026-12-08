@@ -1,0 +1,7 @@
+# Hostnames zdots no longer serves, one per line.
+# nginx-regen-certs disables any deployed vhost that still names one: it renames
+# servers/<file>.conf to <file>.conf.disabled, so the vhost can come back.
+# Run `nginx-regen-certs --prune` to drop the names from the cert as well.
+
+hister.localhost      # renamed to nogon.localhost, 2026-12-07 (Z-375)
+www.hister.localhost  # renamed to www.nogon.localhost, 2026-12-07 (Z-375)

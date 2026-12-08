@@ -240,7 +240,7 @@
       "port": "4433",
       "manager": "Homebrew service",
       "href": "https://nogon.localhost",
-      "description": "Local search service with a static browser surface served by nginx.",
+      "description": "Local search service; nginx fronts its UI, search and API.",
       "hosts": [
         "nogon.localhost",
         "www.nogon.localhost"
@@ -252,15 +252,9 @@
       "routes": [
         {
           "path": "/",
-          "target": "nginx static files",
-          "host": "nogon.localhost",
-          "note": "Landing page"
-        },
-        {
-          "path": "/search · /suggest · /api/*",
           "target": "127.0.0.1:4433",
           "host": "nogon.localhost",
-          "note": "Search backend and application assets"
+          "note": "Nogon UI, search and API (etc/nginx/servers/nogon.conf)"
         }
       ]
     },
