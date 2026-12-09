@@ -37,6 +37,21 @@ _wait_for_unified_log_marker() {
   [[ "$output" != *"123-45-6789"* ]]
 }
 
+@test "phi_scrubber: redacts a labeled tax file number" {
+  run bash -c "printf 'TFN 123 456 782 and tax file number: 87654321' | zdots-phi-scrub"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[REDACTED-TFN]"*"[REDACTED-TFN]"* ]]
+  [[ "$output" != *"456 782"* && "$output" != *"87654321"* ]]
+}
+
+@test "phi_scrubber: redacts a BSB and a labeled account number, and leaves a bare number alone" {
+  run bash -c "printf 'BSB 062-000 acct no. 12345678; build 20261209' | zdots-phi-scrub"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[REDACTED-BANK]"*"[REDACTED-BANK]"* ]]
+  [[ "$output" != *"062-000"* && "$output" != *"12345678"* ]]
+  [[ "$output" == *"build 20261209"* ]]
+}
+
 @test "phi_scrubber: redacts MRN label" {
   run bash -c "printf 'patient MRN: 00123456' | zdots-phi-scrub"
   [ "$status" -eq 0 ]

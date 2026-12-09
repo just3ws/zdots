@@ -123,6 +123,8 @@ patterns:
 | SSN | `\d{3}-\d{2}-\d{4}` | 90 |
 | MRN | `MRN\s*:?\s*\d+` | 75 |
 | DOB | `(DOB|Date of Birth)\s*:?\s*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}` | 60 |
+| tfn | `(TFN\|tax file (number\|no.?))[\s#:]*\d{3}\s?\d{3}\s?\d{2,3}` (any case) | 75 |
+| bank_account | `BSB[\s#:]*\d{3}-?\d{3}`, or `(account\|acct\|a/c)( no.\| number\|#)?[\s:]*\d{6,}` (any case) | 60 |
 | conn_string | `(postgresql\|mysql\|redis)://[^@\s]+@[^/\s]*` | 85 |
 
 **Test coverage**: `tests/phi_boundary.bats` (phi_registry section, 7 tests)

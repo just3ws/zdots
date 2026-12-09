@@ -14,6 +14,8 @@
 #   [REDACTED-SSN]   NNN-NN-NNNN
 #   [REDACTED-MRN]   MRN: NNNNNN  /  MRN NNNNNN
 #   [REDACTED-DOB]   DOB: MM/DD/YYYY  /  Date of Birth: ...
+#   [REDACTED-TFN]   TFN NNN NNN NNN  /  tax file number: NNNNNNNN
+#   [REDACTED-BANK]  BSB NNN-NNN  /  account no. NNNNNN (6 or more digits, labeled)
 #   [REDACTED]       inline key=value credentials
 #   [REDACTED]       flag-style credentials (--password VALUE, --token VALUE)
 #

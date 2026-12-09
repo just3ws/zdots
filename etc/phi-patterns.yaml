@@ -122,6 +122,19 @@ patterns:
     weight: 60
     trace_targets: [http.target, http.url, url.full, name, db.statement, db.query.text, exception.message, exception.stacktrace]
 
+  # Payroll identifiers, labeled forms only: a bare run of digits is too common to redact on sight.
+  # An Australian tax file number (8 or 9 digits, often spaced 3-3-3) after "TFN" or "tax file number".
+  - name: tfn
+    regex: '(?i)\b(TFN|tax file (number|no\.?))[[:space:]#:]*[0-9]{3}[[:space:]]?[0-9]{3}[[:space:]]?[0-9]{2,3}\b'
+    replace: '[REDACTED-TFN]'
+    weight: 75
+
+  # A bank account: a BSB (3-3 digits), or an account number of 6 or more digits after "account", "acct" or "a/c".
+  - name: bank_account
+    regex: '(?i)\bBSB[[:space:]#:]*[0-9]{3}-?[0-9]{3}\b|\b(account|acct|a/c)([[:space:]]*(no\.?|number|#))?[[:space:]:]*[0-9]{6,}\b'
+    replace: '[REDACTED-BANK]'
+    weight: 60
+
   # A connection string with a password (user:secret@, or :secret@ with an
   # empty user) is a credential: block the whole input.
   - name: conn_string
