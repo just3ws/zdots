@@ -56,6 +56,7 @@ module Zdots
           c.openai_api_key         = "local"
           c.openai_api_base        = "#{ep}/v1"
           c.openai_use_system_role = true
+          c.openai_protocol        = :chat_completions if c.respond_to?(:openai_protocol=)
           c.default_model          = "local"
           # 90s bombed long distills (transcription/docs_sync) with Net::ReadTimeout —
           # local llama legitimately chews minutes on multi-thousand-token prompts.
@@ -124,7 +125,7 @@ module Zdots
       end
     end
 
-    # Thin adapter over the RubyLLM 1.15 module-level API.
+    # Thin adapter over the RubyLLM module-level API.
     class Connection
       CALL_OPTS = { provider: "openai", assume_model_exists: true }.freeze
 

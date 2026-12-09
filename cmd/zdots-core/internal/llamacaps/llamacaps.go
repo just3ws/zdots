@@ -647,6 +647,7 @@ RubyLLM.configure do |c|
   c.openai_api_key          = "local"              # ignored by llama.cpp
   c.openai_api_base         = "%s/v1"
   c.openai_use_system_role  = true
+  c.openai_protocol         = :chat_completions if c.respond_to?(:openai_protocol=)
   c.default_model           = "%s"
   c.default_embedding_model = "%s"
   c.request_timeout         = 90
@@ -669,10 +670,10 @@ chat.ask("Tell me a story") { |chunk| print chunk.content }
 # Tool use
 class MyTool < RubyLLM::Tool
   description "Does something useful"
-  param :input, type: "string", desc: "The input", required: true
+  parameter :input, type: "string", description: "The input", required: true
   def execute(input:) = { result: input.upcase }
 end
-chat.with_tool(MyTool.new)
+chat.with_tools(MyTool.new)
 `+"```"+`
 
 ### OpenAI Python SDK

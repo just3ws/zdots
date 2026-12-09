@@ -142,6 +142,7 @@ RubyLLM.configure do |c|
   c.openai_api_key          = "local"           # auth is ignored by llama.cpp
   c.openai_api_base         = "#{ENDPOINT}/v1"
   c.openai_use_system_role  = true              # Qwen supports system role
+  c.openai_protocol         = :chat_completions if c.respond_to?(:openai_protocol=)
   c.default_model           = MODEL
   c.request_timeout         = 90
   c.max_retries             = 0                 # fail fast in tests
@@ -171,9 +172,9 @@ class UnitConverter < RubyLLM::Tool
   description "Converts a value from one unit to another. " \
               "Supports: km/miles, celsius/fahrenheit, kg/pounds."
 
-  param :value,     type: "number", desc: "The numeric value to convert", required: true
-  param :from_unit, type: "string", desc: "Source unit (km, miles, celsius, fahrenheit, kg, pounds)", required: true
-  param :to_unit,   type: "string", desc: "Target unit", required: true
+  parameter :value,     type: "number", description: "The numeric value to convert", required: true
+  parameter :from_unit, type: "string", description: "Source unit (km, miles, celsius, fahrenheit, kg, pounds)", required: true
+  parameter :to_unit,   type: "string", description: "Target unit", required: true
 
   def execute(value:, from_unit:, to_unit:)
     result = case [from_unit.downcase, to_unit.downcase]
@@ -282,7 +283,7 @@ puts "── 4. Tool use (function calling) ────────────
 test "tool — model invokes UnitConverter for a conversion request", slow: true do
   skip! "server not reachable" unless server_up
   c = RubyLLM.chat(**CHAT_OPTS)
-  c.with_tool(UnitConverter.new)
+  c.with_tools(UnitConverter.new)
   r = c.ask("/no_think Convert 100 km to miles. Reply with just the numeric result.")
   # 100 km = 62.1371 miles; accept any response containing the right digits
   assert r.content.match?(/62\.1/), "expected ~62.1 in: #{r.content.inspect}"
