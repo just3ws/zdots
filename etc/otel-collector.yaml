@@ -183,7 +183,9 @@ connectors:
   spanmetrics:
     histogram:
       explicit:
-        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 5s, 10s]
+        # Up to 10m: a 10s top bucket put every run of a long job (a test suite,
+        # a data sync) in the overflow bucket, so 24s and 6 minutes read alike.
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 5s, 10s, 30s, 1m, 2m, 5m, 10m]
     dimensions:
       - name: event.type
       - name: http.response.status_code

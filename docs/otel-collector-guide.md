@@ -348,6 +348,10 @@ connector is tuned to keep it bounded:
 - `metrics_flush_interval: 60s` (not 5s) — ~12× fewer data points per series;
   RED metrics resolve at 1 minute, which is ample for a single-developer box.
 
+- Duration buckets run from 5ms to 10m. A 10s top bucket put every run of a
+  long job (a test suite, a data sync) in the overflow bucket; five buckets
+  from 30s to 10m let those jobs be ranked (`tests/otel_spanmetrics.bats`).
+
 All RED series and latency buckets are retained — only waste is removed. If
 stored telemetry grows, see `docs/storage-hygiene.md` and the `/telemetry-volume`
 runbook.
