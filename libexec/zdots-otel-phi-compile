@@ -81,7 +81,10 @@ registry = YAML.load_file(patterns_path).fetch("patterns")
 #     redact_all_except rule, tightening nothing); entries without `merge:`
 #     append as full patterns and flow through every normal path incl. probes.
 #   otel.d/*.yaml — cors_origins appended, app_service_name stamped on
-#     resource/applogs. Anything else in a fragment is rejected loudly.
+#     resource/applogs, spanmetrics_dimensions appended to the spanmetrics
+#     connector, and extend: adds new processors, file/debug exporters and
+#     <signal>/<name> pipelines fed from the scrubbed base pipeline (see
+#     apply_extension). Anything else in a fragment is rejected loudly.
 work_ext = ENV["ZDOTS_WORK_EXT"] || File.join(Dir.home, ".config", "zdots-work")
 
 Dir.glob(File.join(work_ext, "phi-patterns.d", "*.yaml")).sort.each do |frag_path|
@@ -105,10 +108,62 @@ Dir.glob(File.join(work_ext, "phi-patterns.d", "*.yaml")).sort.each do |frag_pat
   end
 end
 
+OTEL_FRAGMENT_KEYS = %w[cors_origins app_service_name spanmetrics_dimensions extend].freeze
+EXT_SIGNALS = %w[traces logs metrics].freeze
+EXT_EXPORTER_TYPES = %w[file debug].freeze
+
+# `extend:` adds the tenant's own processors, exporters and pipelines (2026-12-10).
+# Additive only: a name the base already has is refused. Each extension pipeline
+# is named <signal>/<name> and fed from the base pipeline of its signal through a
+# forward connector, so it sees telemetry only after the base scrub, and its
+# exporters are local files or debug: nothing leaves the machine through it.
+def apply_extension(config, ext, frag_path)
+  die = ->(msg) { abort("zdots-otel-phi-compile: #{frag_path}: #{msg}") }
+  (ext.keys - %w[processors exporters pipelines]).empty? or
+    die.("unknown extend keys: #{(ext.keys - %w[processors exporters pipelines]).join(', ')}")
+  %w[processors exporters].each do |kind|
+    (ext[kind] || {}).each do |name, body|
+      config[kind] ||= {}
+      config[kind].key?(name) and die.("#{kind}.#{name} already exists in the base config")
+      if kind == "exporters" && !EXT_EXPORTER_TYPES.include?(name.split("/").first)
+        die.("#{name}: an extension exporter must be file or debug")
+      end
+      config[kind][name] = body
+    end
+  end
+  pipelines = config.dig("service", "pipelines")
+  (ext["pipelines"] || {}).each do |name, p|
+    signal, rest = name.split("/", 2)
+    (EXT_SIGNALS.include?(signal) && rest && !rest.empty?) or
+      die.("#{name}: an extension pipeline is traces/<name>, logs/<name> or metrics/<name>")
+    name.end_with?("/diag") and die.("#{name}: an extension pipeline can't be a /diag tap")
+    pipelines.key?(name) and die.("pipelines.#{name} already exists in the base config")
+    p.key?("receivers") and die.("#{name}: an extension pipeline can't set receivers")
+    Array(p["exporters"]).empty? and die.("#{name}: an extension pipeline needs exporters")
+    Array(p["exporters"]).each do |e|
+      config.dig("exporters", e) or die.("#{name}: no exporter #{e}")
+      EXT_EXPORTER_TYPES.include?(e.split("/").first) or die.("#{e}: an extension exporter must be file or debug")
+    end
+    Array(p["processors"]).each { |pr| config.dig("processors", pr) or die.("#{name}: no processor #{pr}") }
+    base = pipelines[signal] or die.("#{name}: the base config has no #{signal} pipeline")
+    fwd = "forward/ext-#{signal}"
+    (config["connectors"] ||= {})[fwd] ||= {}
+    base["exporters"] = Array(base["exporters"]) | [fwd]
+    pipelines[name] = { "receivers" => [fwd], "processors" => Array(p["processors"]), "exporters" => Array(p["exporters"]) }
+  end
+end
+
 Dir.glob(File.join(work_ext, "otel.d", "*.yaml")).sort.each do |frag_path|
   frag = YAML.load_file(frag_path) || {}
-  (frag.keys - %w[cors_origins app_service_name]).empty? or
-    abort("zdots-otel-phi-compile: #{frag_path}: unknown otel fragment keys: #{(frag.keys - %w[cors_origins app_service_name]).join(', ')}")
+  (frag.keys - OTEL_FRAGMENT_KEYS).empty? or
+    abort("zdots-otel-phi-compile: #{frag_path}: unknown otel fragment keys: #{(frag.keys - OTEL_FRAGMENT_KEYS).join(', ')}")
+  apply_extension(config, frag["extend"], frag_path) if frag["extend"]
+  if (dims = frag["spanmetrics_dimensions"])
+    sm = config.dig("connectors", "spanmetrics") or
+      abort("zdots-otel-phi-compile: base config has no spanmetrics connector to extend")
+    have = (sm["dimensions"] ||= []).map { |d| d["name"] }
+    Array(dims).each { |d| sm["dimensions"] << { "name" => d } unless have.include?(d) }
+  end
   if frag["cors_origins"]
     origins = config.dig("receivers", "otlp", "protocols", "http", "cors", "allowed_origins") or
       abort("zdots-otel-phi-compile: base config has no otlp http cors allowed_origins to extend")

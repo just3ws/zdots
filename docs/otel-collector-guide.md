@@ -356,6 +356,40 @@ All RED series and latency buckets are retained — only waste is removed. If
 stored telemetry grows, see `docs/storage-hygiene.md` and the `/telemetry-volume`
 runbook.
 
+### Work-Extension Pipelines (`otel.d`)
+
+A fragment in `$ZDOTS_WORK_EXT/otel.d/*.yaml` can add a tenant's own telemetry
+handling without touching this public config. `zdots-otel-phi-compile` merges it
+at compile time.
+
+```yaml
+spanmetrics_dimensions: [pv.gate_id]   # appended to the spanmetrics connector
+extend:
+  processors:
+    filter/mine:                       # any processor type, new names only
+      traces:
+        span: ['resource.attributes["service.name"] != "my-tool"']
+  exporters:
+    file/mine:                         # file or debug only
+      path: "${env:HOME}/.local/state/zsh/collector-mine.json"
+  pipelines:
+    traces/mine:                       # <signal>/<name>, no receivers
+      processors: [filter/mine]
+      exporters: [file/mine]
+```
+
+The rules are enforced (`tests/otel_work_ext.bats`):
+
+- Additive only. A processor, exporter or pipeline name the base already has is
+  refused.
+- An extension pipeline is fed from the base pipeline of its signal through a
+  `forward/ext-<signal>` connector, so it sees telemetry after the PHI scrub. It
+  gets `redaction/phi` too, and can't set receivers or be a `/diag` tap.
+- Extension exporters are `file` or `debug`: nothing leaves the machine through
+  an extension.
+- Each added spanmetrics dimension multiplies the duration series. Add only
+  low-cardinality attributes.
+
 ## Viewing Your Data
 
 - **Jaeger:** https://jaeger.localhost (or http://127.0.0.1:16686). No login.

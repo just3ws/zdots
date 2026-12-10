@@ -163,8 +163,11 @@ ZDOTS_AI_MODE=local
 #                                            zdots-otel-phi-compile; can only
 #                                            ADD patterns/exemptions, never
 #                                            edit or remove a base rule)
-#   $ZDOTS_WORK_EXT/otel.d/*.yaml         — cors_origins / app_service_name
+#   $ZDOTS_WORK_EXT/otel.d/*.yaml         — cors_origins / app_service_name /
+#                                            spanmetrics_dimensions / extend
 #                                            overlay for etc/otel-collector.yaml
+#                                            (extend: additive pipelines fed from
+#                                            the scrubbed base; file/debug only)
 # Absent dir = personal machine = every line below is a silent no-op.
 # ---------------------------------------------------------------------------
 # ZDOTS_WORK_EXT=~/.config/zdots-work
