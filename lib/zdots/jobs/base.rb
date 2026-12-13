@@ -36,10 +36,10 @@ module Zdots
 
         with_optional_context(parent_ctx) do
           tracer.in_span("job.perform", attributes: {
-                           "job.id" => job.id.to_s,
-                           "job.type" => job.type,
-                           "pv.run_id" => job.payload.to_h["panoramic_run_id"]
-                         }.compact) do |span|
+            "job.id" => job.id.to_s,
+            "job.type" => job.type,
+            "pv.run_id" => job.payload.to_h["panoramic_run_id"]
+          }.compact) do |span|
             Zdots::PipelineEvents.emit(:started, job)
             result = run
             job.complete!(result)
@@ -69,10 +69,10 @@ module Zdots
         nil
       end
 
-      def with_optional_context(ctx)
+      def with_optional_context(ctx, &)
         return yield unless ctx
 
-        OpenTelemetry::Context.with_current(ctx) { yield }
+        OpenTelemetry::Context.with_current(ctx, &)
       end
 
       def run

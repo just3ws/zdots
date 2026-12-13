@@ -15,7 +15,7 @@ module Zdots
       def self.report_type_from_old(old_type)
         case old_type
         when "bug"       then "error"
-        when "question"  then "friction"  # questions indicate friction/confusion
+        when "question"  then "friction" # questions indicate friction/confusion
         when "request"   then "request"
         else
           "friction"
@@ -46,7 +46,7 @@ module Zdots
       private
 
       def db_available?
-        Zdots.db != nil
+        !Zdots.db.nil?
       rescue StandardError
         false
       end
@@ -57,7 +57,7 @@ module Zdots
         title = options[:title] || "Issue"
         description = options[:description] || ""
         reporter = options[:reporter] || ENV["USER"] || "unknown"
-        trace_id = options[:trace_id] || ENV["ZDOTS_TRACE_ID"]
+        trace_id = options[:trace_id] || ENV.fetch("ZDOTS_TRACE_ID", nil)
         environment = options[:environment] || capture_environment
 
         feedback = Models::OperationalFeedback.create_or_deduplicate(

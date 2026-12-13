@@ -13,13 +13,13 @@ Sequel.migration do
   up do
     create_table?(:media_sources) do
       uuid :id, primary_key: true, default: Sequel.function(:uuid_generate_v4)
-      varchar :source_type, size: 20, null: false        # youtube | vimeo | local | sharepoint
-      varchar :source_uri, size: 1024, null: false, unique: true  # canonical id; hash-based for private (never a path)
+      varchar :source_type, size: 20, null: false # youtube | vimeo | local | sharepoint
+      varchar :source_uri, size: 1024, null: false, unique: true # canonical id; hash-based for private (never a path)
       varchar :source_id, size: 255                       # yt id | sha256
       varchar :title, size: 500                           # public title, or operator label for private
       integer :duration_sec
-      varchar :ingest_status, size: 20, null: false, default: "queued"  # queued | running | done | failed
-      jsonb :source_snapshot, null: false, default: Sequel.lit("'{}'::jsonb")  # write-once, non-PHI fingerprint
+      varchar :ingest_status, size: 20, null: false, default: "queued" # queued | running | done | failed
+      jsonb :source_snapshot, null: false, default: Sequel.lit("'{}'::jsonb") # write-once, non-PHI fingerprint
       timestamptz :captured_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP
@@ -28,11 +28,11 @@ Sequel.migration do
     create_table?(:pipeline_runs) do
       uuid :id, primary_key: true, default: Sequel.function(:uuid_generate_v4)
       foreign_key :media_source_id, :media_sources, type: :uuid, null: false, on_delete: :cascade
-      varchar :stage, size: 20, null: false               # raw | cleaned | distilled | landed | promoted
-      varchar :status, size: 20, null: false, default: "pending"  # pending | running | done | failed | skipped
+      varchar :stage, size: 20, null: false # raw | cleaned | distilled | landed | promoted
+      varchar :status, size: 20, null: false, default: "pending" # pending | running | done | failed | skipped
       varchar :content_hash, size: 64                     # SHA-256 of stage output (cache/idempotency)
       varchar :artifact_path, size: 1024                  # path in the retention store
-      jsonb :run_params, null: false, default: Sequel.lit("'{}'::jsonb")  # model, whisper profile, flags
+      jsonb :run_params, null: false, default: Sequel.lit("'{}'::jsonb") # model, whisper profile, flags
       text :error_message
       timestamptz :started_at
       timestamptz :finished_at

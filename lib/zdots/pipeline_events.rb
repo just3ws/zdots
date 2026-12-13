@@ -19,7 +19,7 @@ module Zdots
     EVENTS = %w[started succeeded failed].freeze
 
     # Immutable, structural pipeline event record.
-    class Record < Data.define(:ts, :job_id, :job_type, :event, :attempt, :media_source_id, :error_class)
+    Record = Data.define(:ts, :job_id, :job_type, :event, :attempt, :media_source_id, :error_class) do
       # @param ts [String, Time] ISO-8601 UTC timestamp
       # @param job_id [String] job identifier
       # @param job_type [String] job type name

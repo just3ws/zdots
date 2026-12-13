@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
+
 # bin/gemstash-metadata — extract gemspec metadata from gemstash's on-disk gem
 # cache as NDJSON (one gem per line), for analytics.
 #
@@ -50,9 +51,13 @@ end
 
 def base_path
   cfg = File.expand_path("~/.gemstash/config.yml")
-  data = (YAML.safe_load_file(cfg, permitted_classes: [Symbol]) rescue nil)
+  data = begin
+    YAML.safe_load_file(cfg, permitted_classes: [Symbol])
+  rescue StandardError
+    nil
+  end
   bp = data && (data[:base_path] || data["base_path"])
-  bp ? File.expand_path(bp) : File.expand_path("~/.gemstash")
+  File.expand_path(bp || "~/.gemstash")
 end
 
 dir = ARGV[0] || File.join(base_path, "gem_cache")
@@ -66,6 +71,7 @@ count = 0
 errors = 0
 paths.each do |path|
   next unless File.file?(path)
+
   begin
     spec = Gem::Package.new(path).spec
     puts JSON.generate(

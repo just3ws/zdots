@@ -2,7 +2,6 @@
 # frozen_string_literal: true
 
 require "optparse"
-require "pathname"
 
 $LOAD_PATH.unshift(Pathname.new(__FILE__).parent.parent.join("lib").to_s)
 require "zdots/schema_version"
@@ -62,17 +61,15 @@ module ZdotsSchemaCLI
       end
     end
 
-    private
-
     def self.status(_args)
       schema = Zdots::SchemaVersion.new
       puts "Current schema version: #{schema.current_version}"
       puts "Migrations applied: #{schema.migrations_applied.length}"
 
-      if schema.migrations_applied.any?
-        last = schema.migrations_applied.last
-        puts "Last applied: #{last['version']} (#{last['applied_at']} by #{last['applied_by']})"
-      end
+      return unless schema.migrations_applied.any?
+
+      last = schema.migrations_applied.last
+      puts "Last applied: #{last['version']} (#{last['applied_at']} by #{last['applied_by']})"
     end
 
     def self.history(args)
@@ -87,12 +84,10 @@ module ZdotsSchemaCLI
       if json
         require "json"
         puts JSON.pretty_generate(schema.migrations_applied)
+      elsif schema.migrations_applied.empty?
+        puts "No migrations applied"
       else
-        if schema.migrations_applied.empty?
-          puts "No migrations applied"
-        else
-          puts schema.history
-        end
+        puts schema.history
       end
     end
 
@@ -149,7 +144,7 @@ module ZdotsSchemaCLI
         puts "Applying #{pending.length} migration(s)..."
         pending.each do |m|
           puts "  Applying #{m.version}: #{m.description}"
-          # Note: Actual migration application would happen here
+          # NOTE: Actual migration application would happen here
           # For now, just mark as applied
           schema.mark_applied!(m.version, description: m.description, status: "success")
         end

@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
+
 # ---
 # id: ruby-audit-diff
 # title: "Ruby Audit Run Comparison"
@@ -7,7 +8,6 @@
 # ---
 
 require "json"
-require "pathname"
 require "time"
 
 def usage(status = 1)
@@ -30,7 +30,7 @@ runs = AUDIT_BASE.children.select { |c| c.directory? && c.basename.to_s.start_wi
 new_run = ARGV[1] ? Pathname.new(ARGV[1]) : runs[0]
 old_run = ARGV[2] ? Pathname.new(ARGV[2]) : runs[1]
 
-unless new_run && new_run.exist?
+unless new_run&.exist?
   puts "Error: New run directory not found."
   exit 1
 end
@@ -41,13 +41,17 @@ puts "  Old: #{old_run || '(none)'}"
 puts ""
 
 new_summary = JSON.parse(File.read(new_run.join("summary.json")))
-old_summary = old_run && old_run.exist? ? JSON.parse(File.read(old_run.join("summary.json"))) : nil
+old_summary = old_run&.exist? ? JSON.parse(File.read(old_run.join("summary.json"))) : nil
 
 def diff_score(new_s, old_s, key)
   n = new_s.dig("scores", key).to_i
   o = old_s ? old_s.dig("scores", key).to_i : 0
   delta = n - o
-  color = delta > 0 ? "🔴" : (delta < 0 ? "🟢" : "⚪")
+  color = if delta.positive?
+            "🔴"
+          else
+            (delta.negative? ? "🟢" : "⚪")
+          end
   label = key.gsub("_", " ").capitalize
   printf "%-20s: %3d -> %3d (%+d) %s\n", label, o, n, delta, color
 end
@@ -56,7 +60,11 @@ def diff_health(new_s, old_s)
   n = new_s["health_score"].to_f
   o = old_s ? old_s["health_score"].to_f : 0.0
   delta = (n - o).round(1)
-  color = delta < 0 ? "🔴" : (delta > 0 ? "🟢" : "⚪")
+  color = if delta.negative?
+            "🔴"
+          else
+            (delta.positive? ? "🟢" : "⚪")
+          end
   printf "%-20s: %5.1f -> %5.1f (%+5.1f) %s\n", "HEALTH SCORE", o, n, delta, color
 end
 
@@ -77,16 +85,16 @@ end
 # Write diff to the new run dir
 diff_file = new_run.join("change-summary.txt")
 File.open(diff_file, "w") do |f|
-  f.puts "Audit Comparison: #{new_summary["generated_at"]}"
-  f.puts "Target: #{new_summary["target"]}"
+  f.puts "Audit Comparison: #{new_summary['generated_at']}"
+  f.puts "Target: #{new_summary['target']}"
   f.puts ""
   if old_summary
-    f.puts "Compared against run from: #{old_summary["generated_at"]}"
+    f.puts "Compared against run from: #{old_summary['generated_at']}"
     f.puts ""
     n_h = new_summary["health_score"].to_f
     o_h = old_summary["health_score"].to_f
     f.printf "%-20s: %5.1f -> %5.1f (%+5.1f)\n", "HEALTH SCORE", o_h, n_h, (n_h - o_h).round(1)
-    
+
     %w[security_vulns brakeman_high brakeman_medium rubocop_offenses reek_smells flog_hotspots flay_duplicates].each do |k|
       n = new_summary.dig("scores", k).to_i
       o = old_summary.dig("scores", k).to_i

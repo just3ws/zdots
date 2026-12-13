@@ -14,7 +14,7 @@ require "zdots/ai/phi_scrubber"
 #   2. redaction safety   — for non-suppressed input, all implementations remove secrets.
 RSpec.describe "PHI enforcement contract (Ruby ⇔ binary)" do
   ruby = Zdots::AI::PhiScrubber
-  root = ZDOTS_ROOT.to_s
+  ZDOTS_ROOT.to_s
 
   before(:all) do
     skip "zdots-phi-scrub binary not found" unless system("command -v zdots-phi-scrub >/dev/null 2>&1")
@@ -59,10 +59,10 @@ RSpec.describe "PHI enforcement contract (Ruby ⇔ binary)" do
   # --- fixtures: one row per registry behaviour -------------------------------
   # secret: a substring that MUST be gone after redaction (nil for clean input).
   CASES = [
-    { input: "postgresql://user:pass@host/db",         suppress: true  },
+    { input: "postgresql://user:pass@host/db", suppress: true },
     { input: "mysql://user:pass@host/db",               suppress: true  },
     { input: "redis://admin:s3cret@127.0.0.1:6379/0",   suppress: true  },
-    { input: "patient ssn: 123-45-6789",  suppress: false, secret: "123-45-6789" },
+    { input: "patient ssn: 123-45-6789", suppress: false, secret: "123-45-6789" },
     { input: "MRN: 00912345",              suppress: false, secret: "00912345" },
     { input: "DOB: 01/15/1990",            suppress: false, secret: "01/15/1990" },
     { input: "api_key=sk-secret123",       suppress: false, secret: "sk-secret123" },

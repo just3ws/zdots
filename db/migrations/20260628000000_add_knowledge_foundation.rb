@@ -36,16 +36,16 @@ Sequel.migration do
       text :slug, null: false, unique: true     # stable id, e.g. seam, platform-service
       text :term, null: false                   # display form, e.g. "Seam"
       text :definition
-      text :source_ref                           # CONTEXT.md / AGENTS.md anchor
+      text :source_ref # CONTEXT.md / AGENTS.md anchor
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP
     end
 
     create_table?(:concept_alias) do
       uuid :id, primary_key: true, default: Sequel.function(:uuid_generate_v4)
-      text :alias, null: false                  # the non-canonical word, e.g. "boundary"
+      text :alias, null: false # the non-canonical word, e.g. "boundary"
       foreign_key :concept_id, :concept, type: :uuid, null: false, on_delete: :cascade
-      boolean :disallowed, null: false, default: false  # true = AGENTS.md "Do NOT use" term
+      boolean :disallowed, null: false, default: false # true = AGENTS.md "Do NOT use" term
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
     end
     # case-insensitive synonym lookup is the resolve contract
@@ -55,9 +55,9 @@ Sequel.migration do
       uuid :id, primary_key: true, default: Sequel.function(:uuid_generate_v4)
       foreign_key :from_concept_id, :concept, type: :uuid, null: false, on_delete: :cascade
       foreign_key :to_concept_id, :concept, type: :uuid, null: false, on_delete: :cascade
-      text :relation, null: false               # is-a | part-of | relates-to
+      text :relation, null: false # is-a | part-of | relates-to
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
-      unique %i[from_concept_id to_concept_id relation]  # no duplicate edges
+      unique %i[from_concept_id to_concept_id relation] # no duplicate edges
     end
     run "CREATE INDEX IF NOT EXISTS idx_concept_link_from ON concept_link(from_concept_id)"
     run "CREATE INDEX IF NOT EXISTS idx_concept_link_to ON concept_link(to_concept_id)"
@@ -67,7 +67,7 @@ Sequel.migration do
     create_table?(:concept_tag) do
       uuid :id, primary_key: true, default: Sequel.function(:uuid_generate_v4)
       foreign_key :concept_id, :concept, type: :uuid, null: false, on_delete: :cascade
-      text :target_kind, null: false           # source_document|lesson|methodology|session_residue
+      text :target_kind, null: false # source_document|lesson|methodology|session_residue
       uuid :target_id, null: false
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       unique %i[concept_id target_kind target_id]

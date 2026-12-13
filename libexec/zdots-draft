@@ -50,7 +50,7 @@ system_prompt = <<~SYS
   You are an expert technical historian and writer.
   Your task is to synthesize a cohesive, well-structured article based on the
   provided semantic search context from our video archive.
-  
+
   CRITICAL REQUIREMENTS:
   1. Use quotes and snippets from the provided context.
   2. You MUST correctly attribute quotes to their specific source video (e.g., "In the Interview with Ken Auer...").
@@ -60,7 +60,7 @@ SYS
 
 full_prompt = <<~USER
   PROMPT: #{query}
-  
+
   <source_context>
   #{context}
   </source_context>

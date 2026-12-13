@@ -51,8 +51,8 @@ norm = "#{norm} 00:00:00" if norm =~ /\A\d{4}-\d{2}-\d{2}\z/
 unless norm =~ /\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/
   abort "insights.rb: bad --as-of #{raw_as_of.inspect} (want YYYY-MM-DD[THH:MM:SS[Z]])"
 end
-AS_OF = norm                       # e.g. "2026-06-09 00:00:00"
-TS = "TIMESTAMP '#{AS_OF}'"        # interpolated into temporal SQL
+AS_OF = norm # e.g. "2026-06-09 00:00:00"
+TS = "TIMESTAMP '#{AS_OF}'".freeze # interpolated into temporal SQL
 
 # ── DuckDB access (read-only, JSON) ───────────────────────────────────────────
 DB = opts[:db]
@@ -65,6 +65,7 @@ def duck(sql)
   end
   s = out.strip
   return [] if s.empty?
+
   JSON.parse(s)
 rescue JSON::ParserError => e
   warn "insights.rb: bad JSON from duckdb (#{e.message}) for:\n#{sql}"
@@ -75,6 +76,7 @@ end
 def scalar(sql, default = nil)
   r = duck(sql).first
   return default if r.nil?
+
   v = r.values.first
   v.nil? ? default : v
 end
@@ -85,13 +87,15 @@ end
 
 def num(v, dp = 1)
   return "n/a" if v.nil?
+
   f = v.to_f
   dp.zero? ? f.round.to_s : format("%.#{dp}f", f)
 end
 
 def pct(part, whole)
   return "n/a" if whole.nil? || whole.to_f.zero?
-  format("%.1f%%", part.to_f / whole.to_f * 100)
+
+  format("%.1f%%", part.to_f / whole * 100)
 end
 
 # Value + unit, but never "n/ah" — a missing value stays "n/a".
@@ -101,7 +105,7 @@ end
 
 # ── Catalog (traceability + confidence) ───────────────────────────────────────
 CATALOG = YAML.load_file(opts[:catalog]).fetch("insights")
-BY_NAME = CATALOG.each_with_object({}) { |i, h| h[i["name"]] = i }
+BY_NAME = CATALOG.to_h { |i| [i["name"], i] }
 
 CONF_BADGE = {
   "observed" => "`observed`", "inferred" => "`inferred`",
@@ -116,7 +120,7 @@ end
 
 # ── Markdown helpers ──────────────────────────────────────────────────────────
 def md_table(headers, rows)
-  out = +"| #{headers.join(' | ')} |\n|#{(['---'] * headers.size).join('|')}|\n"
+  out = "| #{headers.join(' | ')} |\n|#{(['---'] * headers.size).join('|')}|\n"
   if rows.empty?
     out << "| #{(['_none_'] * headers.size).join(' | ')} |\n"
   else
@@ -179,7 +183,7 @@ def build_dora
     "SELECT greatest(1, date_diff('day', min(created_at), #{TS})/7.0) v " \
     "FROM prs WHERE NOT is_bot", 1
   )
-  deploy_freq = MERGED.to_f / span_weeks.to_f
+  deploy_freq = MERGED.to_f / span_weeks
 
   lead   = median_q("total_lead_time_hours", "issue_lifecycle")
   cyc    = median_q("cycle_hours", "pr_cycle_time")
@@ -240,11 +244,11 @@ def build_flow
 
   wip = duck("SELECT repo_name, open_prs, open_issues FROM wip_by_repo " \
              "WHERE open_prs>0 OR open_issues>0 ORDER BY open_prs+open_issues DESC, repo_name LIMIT 12")
-  unless wip.empty?
-    para "**Work-in-progress by repo**#{tag('wip_by_repo')}:"
-    emit md_table(%w[Repo Open-PRs Open-issues],
-                  wip.map { |r| [short(r["repo_name"]), r["open_prs"], r["open_issues"]] })
-  end
+  return if wip.empty?
+
+  para "**Work-in-progress by repo**#{tag('wip_by_repo')}:"
+  emit md_table(%w[Repo Open-PRs Open-issues],
+                wip.map { |r| [short(r["repo_name"]), r["open_prs"], r["open_issues"]] })
 end
 
 # ── Change classification (cat 4) ─────────────────────────────────────────────
@@ -260,7 +264,7 @@ def build_classification
   sample = duck("SELECT number, change_class, evidence FROM change_class ORDER BY number DESC, repo_name LIMIT 6")
   unless sample.empty?
     para "**Evidence sample** (most recent):"
-    emit md_table(["PR", "Class", "Evidence"],
+    emit md_table(%w[PR Class Evidence],
                   sample.map { |r| ["##{r['number']}", r["change_class"], "`#{r['evidence'].to_s[0, 90]}`"] })
   end
 
@@ -280,8 +284,10 @@ def build_actors
              "FROM actor_activity ORDER BY total_touches DESC, actor LIMIT 15")
   para "Per-person involvement across roles (bots excluded).#{tag('actor_activity')}"
   emit md_table(%w[Actor PRs Reviews Approvals Comments Issues Touches],
-                act.map { |r| [at(r["actor"]), r["prs_authored"], r["reviews"], r["approvals"],
-                               r["comments"], r["issues_opened"], r["total_touches"]] })
+                act.map { |r|
+                  [at(r["actor"]), r["prs_authored"], r["reviews"], r["approvals"],
+                   r["comments"], r["issues_opened"], r["total_touches"]]
+                })
 
   total_touch = act.sum { |r| r["total_touches"].to_i }
   if total_touch.positive? && !act.empty?
@@ -305,24 +311,20 @@ def build_actors
     para "**Merge gatekeepers**#{tag('who_merges')}: no human-attributed merges recorded."
   else
     para "**Merge gatekeepers**#{tag('who_merges')} — who actually lands changes:"
-    emit md_table(["Actor", "Merges", "Repos"],
+    emit md_table(%w[Actor Merges Repos],
                   mg.map { |r| [at(r["actor"]), r["merges"], r["repos"]] })
   end
 
   cf = duck("SELECT actor, recoveries, workflows FROM ci_fixers ORDER BY recoveries DESC, actor LIMIT 6")
   unless cf.empty?
     para "**CI fixers**#{tag('who_fixes_ci')} — who turns a failed pipeline green again:"
-    emit md_table(["Actor", "Recoveries", "Workflows"],
+    emit md_table(%w[Actor Recoveries Workflows],
                   cf.map { |r| [at(r["actor"]), r["recoveries"], r["workflows"]] })
   end
 
   # who_owns_release: explicit release authors when present, else deploy-gate operators.
   ro = duck("SELECT actor, releases, repos FROM release_owners ORDER BY releases DESC, actor LIMIT 6")
-  if !ro.empty?
-    para "**Release owners**#{tag('who_owns_release')} — who cuts releases:"
-    emit md_table(["Actor", "Releases", "Repos"],
-                  ro.map { |r| [at(r["actor"]), r["releases"], r["repos"]] })
-  else
+  if ro.empty?
     op = duck("SELECT actor, deploy_runs, repos FROM deploy_operators ORDER BY deploy_runs DESC, actor LIMIT 6")
     if op.empty?
       para "**Release/deploy owners**#{tag('who_owns_release')}: no releases and no deploy-gate runs observed."
@@ -331,6 +333,10 @@ def build_actors
       emit md_table(["Actor", "Deploy runs", "Repos"],
                     op.map { |r| [at(r["actor"]), r["deploy_runs"], r["repos"]] })
     end
+  else
+    para "**Release owners**#{tag('who_owns_release')} — who cuts releases:"
+    emit md_table(%w[Actor Releases Repos],
+                  ro.map { |r| [at(r["actor"]), r["releases"], r["repos"]] })
   end
 end
 
@@ -361,8 +367,10 @@ def build_repo_health
             "FROM bus_factor_repo ORDER BY authors ASC, top_author_share DESC, repo_name")
   para "**Bus factor by repo**#{tag('bus_factor_repo')} / **ownership**#{tag('ownership_map')}:"
   emit md_table(["Repo", "Authors", "Top author", "Share", "Risk"],
-                bf.map { |r| [short(r["repo_name"]), r["authors"], at(r["top_author"]),
-                              pct(r["top_author_share"].to_f, 1.0), r["bus_factor_risk"]] })
+                bf.map { |r|
+                  [short(r["repo_name"]), r["authors"], at(r["top_author"]),
+                   pct(r["top_author_share"].to_f, 1.0), r["bus_factor_risk"]]
+                })
 end
 
 # ── Archetypes (cat 8) ────────────────────────────────────────────────────────
@@ -372,11 +380,11 @@ def build_archetypes
   dist = duck("SELECT archetype, count(*) n FROM change_archetype GROUP BY 1 ORDER BY n DESC, archetype")
   emit md_table(%w[Archetype Count], dist.map { |r| [r["archetype"], r["n"]] })
   sample = duck("SELECT number, archetype, evidence FROM change_archetype ORDER BY number DESC, repo_name LIMIT 5")
-  unless sample.empty?
-    para "**Evidence sample:**"
-    emit md_table(["PR", "Archetype", "Evidence"],
-                  sample.map { |r| ["##{r['number']}", r["archetype"], "`#{r['evidence']}`"] })
-  end
+  return if sample.empty?
+
+  para "**Evidence sample:**"
+  emit md_table(%w[PR Archetype Evidence],
+                sample.map { |r| ["##{r['number']}", r["archetype"], "`#{r['evidence']}`"] })
 end
 
 # ── GitHub Actions reliability (cat 7) — Phase 2 ──────────────────────────────
@@ -390,8 +398,10 @@ def build_actions
   end
   para "Most-recent runs per repo (harvest caps at 100/repo).#{tag('actions_reliability')}"
   emit md_table(["Repo", "Workflows", "Runs", "Failures", "Failure rate"],
-                by_repo.map { |r| [short(r["repo_name"]), r["active_workflows"], r["runs"],
-                                   r["failures"], pct(r["failure_rate"].to_f, 1.0)] })
+                by_repo.map { |r|
+                  [short(r["repo_name"]), r["active_workflows"], r["runs"],
+                   r["failures"], pct(r["failure_rate"].to_f, 1.0)]
+                })
 
   worst = duck("SELECT repo_name, workflow, runs, failure_rate, median_min " \
                "FROM workflow_reliability WHERE runs >= 3 " \
@@ -399,19 +409,27 @@ def build_actions
   unless worst.empty?
     para "**Least-reliable workflows**#{tag('workflow_failure_detail')}:"
     emit md_table(["Repo", "Workflow", "Runs", "Fail rate", "Med min"],
-                  worst.map { |r| [short(r["repo_name"]), trunc(r["workflow"]), r["runs"],
-                                   pct(r["failure_rate"].to_f, 1.0), num(r["median_min"])] })
+                  worst.map { |r|
+                    [short(r["repo_name"]), trunc(r["workflow"]), r["runs"],
+                     pct(r["failure_rate"].to_f, 1.0), num(r["median_min"])]
+                  })
   end
 
   flaky = duck("SELECT workflow, failure_rate FROM flaky_workflows ORDER BY failure_rate DESC, workflow LIMIT 8")
   para "**Flaky workflows**#{tag('flaky_workflows')}: " +
-       (flaky.empty? ? "none detected." :
-        flaky.map { |r| "#{trunc(r['workflow'], 30)} (#{pct(r['failure_rate'].to_f, 1.0)})" }.join("; ") + ".")
+       (if flaky.empty?
+          "none detected."
+        else
+          flaky.map { |r| "#{trunc(r['workflow'], 30)} (#{pct(r['failure_rate'].to_f, 1.0)})" }.join("; ") + "."
+        end)
 
   dep = duck("SELECT DISTINCT workflow FROM deploy_workflows ORDER BY workflow")
   para "**Deploy/release gates**#{tag('deploy_gates')} (name-inferred): " +
-       (dep.empty? ? "none detected." :
-        dep.map { |r| "`#{trunc(r['workflow'], 30)}`" }.join(", ") + ".")
+       (if dep.empty?
+          "none detected."
+        else
+          dep.map { |r| "`#{trunc(r['workflow'], 30)}`" }.join(", ") + "."
+        end)
 end
 
 # ── Releases / deploy signal (cat 2, 8) — Phase 2 ─────────────────────────────
@@ -425,15 +443,17 @@ def build_releases
          "(see the deploy-lag and pipeline-recovery proxies under DORA, and deploy owners under Actors)._"
   else
     emit md_table(["Repo", "Releases", "Final", "Last release"],
-                  rel.map { |r| [short(r["repo_name"]), r["releases"], r["final_releases"],
-                                 r["last_release"].to_s[0, 10]] })
+                  rel.map { |r|
+                    [short(r["repo_name"]), r["releases"], r["final_releases"],
+                     r["last_release"].to_s[0, 10]]
+                  })
   end
 end
 
 # ── Issue triage & rework (cat 3, 5, 8) — Phase 2 ─────────────────────────────
 def build_triage
   section "Issue triage & rework"
-  ftr      = median_q("hours_to_first_response", "issue_triage WHERE hours_to_first_response IS NOT NULL")
+  ftr = median_q("hours_to_first_response", "issue_triage WHERE hours_to_first_response IS NOT NULL")
   responded = scalar("SELECT count(*) v FROM issue_triage WHERE first_response IS NOT NULL", 0)
   total_iss = scalar("SELECT count(*) v FROM issue_triage", 0)
   reop      = scalar("SELECT coalesce(sum(reopened_issues),0) v FROM reopen_summary", 0)
@@ -459,7 +479,7 @@ def build_triage
     para "**Cross-repo issue coordinators**#{tag('issue_actor_coordination')}: none detected."
   else
     para "**Cross-repo issue coordinators**#{tag('issue_actor_coordination')} — actors touching issues across repos:"
-    emit md_table(["Actor", "Repos", "Issues", "Roles", "Spans"],
+    emit md_table(%w[Actor Repos Issues Roles Spans],
                   actors.map { |r| [at(r["actor"]), r["repos"], r["issues"], r["roles"], r["repo_list"]] })
   end
 
@@ -470,8 +490,8 @@ def build_triage
   unless labels.empty? && milestones.empty?
     para "**Shared planning vocabulary**#{tag('issue_label_coordination')} / " \
          "**milestones**#{tag('issue_milestone_coordination')}:"
-    emit md_table(["Kind", "Name", "Repos", "Issues", "Spans"],
-                  labels.map { |r| ["label", "`#{r["label"]}`", r["repos"], r["issues"], r["repo_list"]] } +
+    emit md_table(%w[Kind Name Repos Issues Spans],
+                  labels.map { |r| ["label", "`#{r['label']}`", r["repos"], r["issues"], r["repo_list"]] } +
                   milestones.map { |r| ["milestone", r["milestone"], r["repos"], r["issues"], r["repo_list"]] })
   end
 
@@ -483,10 +503,12 @@ def build_triage
     cross = closures.count { |r| r["cross_repo"] }
     para "**Issue-to-PR closure links**#{tag('issue_closure_coordination')}: " \
          "#{closures.size} sampled link(s), #{cross} cross-repo."
-    emit md_table(["Issue", "PR", "Cross-repo"],
-                  closures.map { |r| ["#{short(r["issue_repo_name"])}##{r["issue_number"]}",
-                                      "#{short(r["pr_repo_name"])}##{r["pr_number"]}",
-                                      r["cross_repo"] ? "yes" : "no"] })
+    emit md_table(%w[Issue PR Cross-repo],
+                  closures.map { |r|
+                    ["#{short(r['issue_repo_name'])}##{r['issue_number']}",
+                     "#{short(r['pr_repo_name'])}##{r['pr_number']}",
+                     r["cross_repo"] ? "yes" : "no"]
+                  })
   end
 end
 
@@ -495,7 +517,7 @@ def mermaid_id(s) = s.to_s.gsub(/[^A-Za-z0-9]/, "_")
 
 def write_graph(dir, name, rows)
   path = File.join(dir, "#{name}.json")
-  File.write(path, JSON.pretty_generate(rows) + "\n")
+  File.write(path, "#{JSON.pretty_generate(rows)}\n")
   path
 end
 
@@ -532,8 +554,8 @@ def build_conway(graphs_dir)
   else
     mer = +"```mermaid\ngraph LR\n"
     cochange.first(20).each do |e|
-      mer << "  #{mermaid_id(short(e['repo_a']))}[#{short(e['repo_a'])}]" \
-             " ---|#{e['shared_actors']}| " \
+      mer << "  #{mermaid_id(short(e['repo_a']))}[#{short(e['repo_a'])}] " \
+             "---|#{e['shared_actors']}| " \
              "#{mermaid_id(short(e['repo_b']))}[#{short(e['repo_b'])}]\n"
     end
     mer << "```\n"
@@ -545,7 +567,7 @@ def build_conway(graphs_dir)
     para "**Boundary spanners**#{tag('boundary_spanners')}: none — no contributor bridges ≥2 repos yet."
   else
     para "**Boundary spanners**#{tag('boundary_spanners')} — connective tissue across repos:"
-    emit md_table(["Actor", "Repos", "PRs", "Spans"],
+    emit md_table(%w[Actor Repos PRs Spans],
                   spanners.map { |r| [at(r["actor"]), r["repos"], r["prs"], r["repo_list"]] })
   end
 
@@ -556,16 +578,22 @@ end
 def build_hidden_teams(cochange, ownership)
   all_repos = ownership.map { |r| r["repo_name"] }
   parent = {}
-  find = ->(x) { x = parent[x] while parent[x] && parent[x] != x; x }
+  find = lambda { |x|
+    x = parent[x] while parent[x] && parent[x] != x
+    x
+  }
   all_repos.each { |r| parent[r] = r }
   cochange.each do |e|
-    a = e["repo_a"]; b = e["repo_b"]
-    parent[a] ||= a; parent[b] ||= b
-    ra = find.call(a); rb = find.call(b)
+    a = e["repo_a"]
+    b = e["repo_b"]
+    parent[a] ||= a
+    parent[b] ||= b
+    ra = find.call(a)
+    rb = find.call(b)
     parent[ra] = rb if ra != rb
   end
   clusters = (all_repos + cochange.flat_map { |e| [e["repo_a"], e["repo_b"]] }).uniq
-             .group_by { |r| find.call(r) }.values
+                                                                               .group_by { |r| find.call(r) }.values
   multi = clusters.select { |c| c.size > 1 }
   singles = clusters.count { |c| c.size == 1 }
   para "**Hidden teams**#{tag('hidden_teams')} (repos that move together): " +
@@ -573,7 +601,7 @@ def build_hidden_teams(cochange, ownership)
          "no multi-repo cluster detected; #{singles} repo(s) operate independently."
        else
          multi.map { |c| "{ #{c.map { |r| short(r) }.sort.join(', ')} }" }.join("; ") +
-           " (#{singles} independent)."
+         " (#{singles} independent)."
        end
 end
 
@@ -584,7 +612,7 @@ def build_temporal
        "Empty buckets render `n/a` (history may not reach that far back), never a " \
        "misleading zero.#{tag('temporal_volume')}"
 
-  vol = duck(<<~SQL).each_with_object({}) { |r, h| h[r["yr"]] = r }
+  vol = duck(<<~SQL).to_h { |r| [r["yr"], r] }
     SELECT yr_offset(created_at, #{TS}) AS yr,
            count(*) AS prs,
            count(DISTINCT author) AS actors,
@@ -595,7 +623,7 @@ def build_temporal
     FROM prs WHERE NOT is_bot GROUP BY 1
   SQL
 
-  revsh = duck(<<~SQL).each_with_object({}) { |r, h| h[r["yr"]] = r }
+  revsh = duck(<<~SQL).to_h { |r| [r["yr"], r] }
     SELECT yr_offset(p.created_at, #{TS}) AS yr,
            count(*) AS total,
            count(*) FILTER (WHERE r.pr_number IS NOT NULL) AS reviewed
@@ -604,7 +632,7 @@ def build_temporal
     WHERE NOT p.is_bot GROUP BY 1
   SQL
 
-  own = duck(<<~SQL).each_with_object({}) { |r, h| h[r["yr"]] = r }
+  own = duck(<<~SQL).to_h { |r| [r["yr"], r] }
     WITH a AS (SELECT yr_offset(created_at, #{TS}) AS yr, author, count(*) c
                FROM prs WHERE NOT is_bot AND author IS NOT NULL GROUP BY 1,2),
          t AS (SELECT yr, sum(c) tot FROM a GROUP BY 1)
@@ -613,9 +641,10 @@ def build_temporal
   SQL
 
   labels = { 0 => "Now", 1 => "−1y", 2 => "−2y", 3 => "−3y" }
-  cell = ->(b, key, fmt) {
+  cell = lambda { |b, key, fmt|
     row = b[key]
     return "n/a" if row.nil? || row["prs"].to_i.zero?
+
     fmt.call(row)
   }
   metric_rows = [
@@ -628,10 +657,16 @@ def build_temporal
     [label] + [0, 1, 2, 3].map { |k| cell.call(vol, k, fmt) }
   end
   # reviewed share + ownership use their own bucket maps
-  rows << ["Reviewed share#{tag('temporal_review_culture')}"] +
-          [0, 1, 2, 3].map { |k| r = revsh[k]; r ? pct(r["reviewed"], r["total"]) : "n/a" }
-  rows << ["Ownership top-share#{tag('temporal_ownership')}"] +
-          [0, 1, 2, 3].map { |k| r = own[k]; r ? pct(r["top_share"].to_f, 1.0) : "n/a" }
+  rows << (["Reviewed share#{tag('temporal_review_culture')}"] +
+          [0, 1, 2, 3].map do |k|
+            r = revsh[k]
+            r ? pct(r["reviewed"], r["total"]) : "n/a"
+          end)
+  rows << (["Ownership top-share#{tag('temporal_ownership')}"] +
+          [0, 1, 2, 3].map do |k|
+            r = own[k]
+            r ? pct(r["top_share"].to_f, 1.0) : "n/a"
+          end)
 
   emit md_table(["Metric", labels[0], labels[1], labels[2], labels[3]], rows)
 end
@@ -642,8 +677,10 @@ def build_decision_support
   bullets = []
 
   crit = duck("SELECT repo_name FROM bus_factor_repo WHERE bus_factor_risk LIKE 'critical%' ORDER BY repo_name")
-  bullets << "**Knowledge risk:** #{crit.size} repo(s) are single-author " \
-             "(#{crit.map { |r| short(r['repo_name']) }.join(', ')}) — a departure halts that line of work." unless crit.empty?
+  unless crit.empty?
+    bullets << "**Knowledge risk:** #{crit.size} repo(s) are single-author " \
+               "(#{crit.map { |r| short(r['repo_name']) }.join(', ')}) — a departure halts that line of work."
+  end
 
   noci = scalar("SELECT count(*) v FROM repo_health WHERE no_ci", 0)
   bullets << "**Automation gap:** #{noci} repo(s) show no CI signal — merges land without an observed gate." if noci.to_i.positive?
@@ -699,11 +736,11 @@ def build_confidence
   section "Confidence model"
   counts = CATALOG.group_by { |i| i["confidence"] }.transform_values(&:size)
   emit md_table(%w[Confidence Count Meaning], [
-    ["`observed`", counts.fetch("observed", 0), "directly present in harvested GitHub data"],
-    ["`inferred`", counts.fetch("inferred", 0), "defensible derivation; rules stated in the catalog"],
-    ["`proxy`", counts.fetch("proxy", 0), "approximate stand-in for something GitHub does not record"],
-    ["`unavailable`", counts.fetch("unavailable", 0), "cannot be known from the harvest at all"]
-  ])
+                  ["`observed`", counts.fetch("observed", 0), "directly present in harvested GitHub data"],
+                  ["`inferred`", counts.fetch("inferred", 0), "defensible derivation; rules stated in the catalog"],
+                  ["`proxy`", counts.fetch("proxy", 0), "approximate stand-in for something GitHub does not record"],
+                  ["`unavailable`", counts.fetch("unavailable", 0), "cannot be known from the harvest at all"]
+                ])
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -756,7 +793,7 @@ footer = <<~MD
 
   ---
   _Generated by `zdots-gh insights` — local-first, gh-only, forensic delivery-process
-  inference. Re-run: `zdots-gh insights #{opts[:owner]} --as-of #{AS_OF.split(' ').first}`._
+  inference. Re-run: `zdots-gh insights #{opts[:owner]} --as-of #{AS_OF.split.first}`._
 MD
 
 File.write(opts[:md], header + SECTIONS + footer)

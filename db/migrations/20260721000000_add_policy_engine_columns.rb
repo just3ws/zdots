@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Z-241: policy-engine columns the context-engine app code already uses —
 # PoliciesController#approve/#rollback raise Sequel::MassAssignmentRestriction
 # without them. All additive and nullable.

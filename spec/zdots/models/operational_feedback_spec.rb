@@ -15,13 +15,12 @@ RSpec.describe Zdots::Models::OperationalFeedback, :integration do
 
   around do |example|
     # Clear tables before/after each test
-    begin
-      Zdots.db[:operational_feedback].delete
-      example.run
-      Zdots.db[:operational_feedback].delete
-    rescue StandardError
-      example.run
-    end
+
+    Zdots.db[:operational_feedback].delete
+    example.run
+    Zdots.db[:operational_feedback].delete
+  rescue StandardError
+    example.run
   end
 
   describe ".create_or_deduplicate" do

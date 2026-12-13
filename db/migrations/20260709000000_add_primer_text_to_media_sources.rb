@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 Sequel.migration do
   up do
     unless schema(:media_sources).map(&:first).include?(:primer_text)

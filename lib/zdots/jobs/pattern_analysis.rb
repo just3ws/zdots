@@ -21,28 +21,28 @@ module Zdots
 
       # Clear old, unacted-on recommendations (older than 30 days)
       def clear_old_recommendations
-        cutoff = Time.now - (30 * 86400)
+        cutoff = Time.now - (30 * 86_400)
         Models::Recommendation.where(Sequel.lit("generated_at < ? AND acted_on = ?", cutoff, false)).delete
       end
 
       # Error Clustering: Same error N+ times in period T
       def detect_error_clustering
         # Group errors by title (approximate matching)
-        cutoff = Time.now - (7 * 86400)
+        cutoff = Time.now - (7 * 86_400)
         errors = Models::OperationalFeedback.where(report_type: "error", status: "open")
                                             .where(Sequel.lit("created_at > ?", cutoff))
-                                            .all  # Convert to array
+                                            .all # Convert to array
 
         return if errors.empty?
 
         error_groups = errors.group_by { |e| normalize_title(e.title) }
 
-        error_groups.each do |normalized, issues|
-          next unless issues.length >= 3  # Threshold: 3+ occurrences
+        error_groups.each_value do |issues|
+          next unless issues.length >= 3 # Threshold: 3+ occurrences
 
           severity = issues.map(&:severity).max_by { |s| severity_rank(s) }
           affected = issues.map(&:reporter).uniq.compact
-          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86400).ceil
+          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86_400).ceil
 
           score = Models::Recommendation.calculate_score(
             frequency: issues.length,
@@ -67,20 +67,20 @@ module Zdots
 
       # Feature Request Aggregation: Same feature 2+ times
       def detect_feature_requests
-        cutoff = Time.now - (30 * 86400)
+        cutoff = Time.now - (30 * 86_400)
         requests = Models::OperationalFeedback.where(report_type: "request", status: "open")
                                               .where(Sequel.lit("created_at > ?", cutoff))
-                                              .all  # Convert to array
+                                              .all # Convert to array
 
         return if requests.empty?
 
         request_groups = requests.group_by { |r| normalize_title(r.title) }
 
-        request_groups.each do |normalized, issues|
-          next unless issues.length >= 2  # Threshold: 2+ requests
+        request_groups.each_value do |issues|
+          next unless issues.length >= 2 # Threshold: 2+ requests
 
           affected = issues.map(&:reporter).uniq.compact
-          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86400).ceil
+          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86_400).ceil
 
           score = Models::Recommendation.calculate_score(
             frequency: issues.length,
@@ -105,20 +105,20 @@ module Zdots
 
       # Friction Pattern: User confusion (friction reports + help requests)
       def detect_friction_patterns
-        cutoff = Time.now - (14 * 86400)
+        cutoff = Time.now - (14 * 86_400)
         friction = Models::OperationalFeedback.where(report_type: "friction", status: "open")
                                               .where(Sequel.lit("created_at > ?", cutoff))
-                                              .all  # Convert to array
+                                              .all # Convert to array
 
         return if friction.empty?
 
         friction_groups = friction.group_by { |f| normalize_title(f.title) }
 
-        friction_groups.each do |normalized, issues|
-          next unless issues.length >= 2  # Threshold: 2+ friction reports
+        friction_groups.each_value do |issues|
+          next unless issues.length >= 2 # Threshold: 2+ friction reports
 
           affected = issues.map(&:reporter).uniq.compact
-          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86400).ceil
+          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86_400).ceil
 
           score = Models::Recommendation.calculate_score(
             frequency: issues.length,
@@ -143,11 +143,11 @@ module Zdots
 
       # Cascading Failures: Error X → Error Y within 5 minutes
       def detect_cascading_failures
-        cutoff = Time.now - (14 * 86400)
+        cutoff = Time.now - (14 * 86_400)
         errors = Models::OperationalFeedback.where(report_type: "error", status: "open")
                                             .where(Sequel.lit("created_at > ?", cutoff))
                                             .order(:created_at)
-                                            .all  # Convert to array
+                                            .all # Convert to array
 
         return if errors.length < 2
 
@@ -156,7 +156,7 @@ module Zdots
           errors[(i + 1)..].each do |issue_b|
             # Check if issue_b happened within 5 min of issue_a
             time_diff = (issue_b.created_at - issue_a.created_at).abs
-            next unless time_diff <= 300  # 5 minutes
+            next unless time_diff <= 300 # 5 minutes
 
             cascade_key = [normalize_title(issue_a.title), normalize_title(issue_b.title)].sort.join(" -> ")
             cascades[cascade_key] ||= []
@@ -165,9 +165,9 @@ module Zdots
         end
 
         cascades.each do |pattern, pairs|
-          next unless pairs.length >= 2  # Threshold: 2+ cascade sequences
+          next unless pairs.length >= 2 # Threshold: 2+ cascade sequences
 
-          first_issues = pairs.map(&:first).uniq { |i| i.id }
+          first_issues = pairs.map(&:first).uniq(&:id)
           affected = first_issues.map(&:reporter).uniq.compact
 
           score = Models::Recommendation.calculate_score(
@@ -194,18 +194,18 @@ module Zdots
       # Performance Regression: Command latency increasing over time
       def detect_performance_regressions
         # Look for "performance" tagged issues with increasing frequency/severity
-        cutoff = Time.now - (30 * 86400)
+        cutoff = Time.now - (30 * 86_400)
         perf_issues = Models::OperationalFeedback.where(Sequel.lit("tags @> ?", Sequel.lit("'{performance}'::text[]")))
                                                  .where(Sequel.lit("created_at > ?", cutoff))
                                                  .order(:created_at)
-                                                 .all  # Convert to array
+                                                 .all # Convert to array
 
         return if perf_issues.length < 3
 
         # Group by normalized title
         perf_groups = perf_issues.group_by { |p| normalize_title(p.title) }
 
-        perf_groups.each do |normalized, issues|
+        perf_groups.each_value do |issues|
           # Check for increasing trend
           severity_scores = issues.map { |i| severity_rank(i.severity) }
           is_increasing = severity_scores.each_cons(2).all? { |a, b| b >= a }
@@ -213,7 +213,7 @@ module Zdots
           next unless is_increasing
 
           affected = issues.map(&:reporter).uniq.compact
-          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86400).ceil
+          days_since_first = ((Time.now - issues.min_by(&:created_at).created_at) / 86_400).ceil
 
           score = Models::Recommendation.calculate_score(
             issues.length,
@@ -242,7 +242,7 @@ module Zdots
              .gsub(/\d+/, "")
              .gsub(/\s+/, " ")
              .strip
-             .slice(0, 100)  # Limit length
+             .slice(0, 100) # Limit length
       end
 
       # Rank severity for comparison

@@ -16,7 +16,7 @@ module Zdots
       end
 
       def get(key, fallback = nil)
-        v = ENV[key]
+        v = ENV.fetch(key, nil)
         return v if v && !v.empty?
 
         d = defaults[key]
@@ -65,7 +65,7 @@ module Zdots
           v = v.strip
           v = v[1..-2] if v.length >= 2 && ((v[0] == '"' && v[-1] == '"') || (v[0] == "'" && v[-1] == "'"))
           if (m = DEFAULTS_RE.match(v))
-            v = ENV[m[1]].to_s.empty? ? m[2] : ENV[m[1]]
+            v = ENV[m[1]].to_s.empty? ? m[2] : ENV.fetch(m[1], nil)
           elsif v.include?("$") || v.include?("`")
             next
           end

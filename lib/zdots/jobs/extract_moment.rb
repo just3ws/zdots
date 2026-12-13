@@ -19,7 +19,7 @@ module Zdots
         start_sec = payload["start_sec"]
         end_sec = payload["end_sec"]
         kind = payload["kind"]
-        
+
         return true if kind == "excerpt"
 
         source = Zdots::Models::MediaSource[media_source_id]
@@ -37,7 +37,7 @@ module Zdots
             "-o", tmp_video,
             source.source_uri
           ]
-          
+
           puts "  --> Running yt-dlp: #{yt_dlp_cmd.join(' ')}"
           system(*yt_dlp_cmd) or raise "yt-dlp failed"
 

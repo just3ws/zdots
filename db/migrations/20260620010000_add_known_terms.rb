@@ -11,9 +11,9 @@ Sequel.migration do
     create_table?(:known_terms) do
       uuid :id, primary_key: true, default: Sequel.function(:uuid_generate_v4)
       varchar :canonical, size: 200, null: false, unique: true
-      varchar :category, size: 20                       # person | brand | jargon | acronym
-      jsonb :aliases, null: false, default: Sequel.lit("'[]'::jsonb")  # mis-hearings → auto-fix
-      varchar :source, size: 20, default: "confirmed"   # seeded | confirmed
+      varchar :category, size: 20 # person | brand | jargon | acronym
+      jsonb :aliases, null: false, default: Sequel.lit("'[]'::jsonb") # mis-hearings → auto-fix
+      varchar :source, size: 20, default: "confirmed" # seeded | confirmed
       boolean :local_only, default: true
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP

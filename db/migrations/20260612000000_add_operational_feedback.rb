@@ -5,14 +5,14 @@ Sequel.migration do
     # operational_feedback table: capture issues, requests, and friction
     create_table?(:operational_feedback) do
       serial :id, primary_key: true
-      varchar :report_type, size: 20, null: false  # error, request, friction
-      varchar :severity, size: 20  # low, medium, high, critical
+      varchar :report_type, size: 20, null: false # error, request, friction
+      varchar :severity, size: 20 # low, medium, high, critical
       varchar :title, size: 500, null: false
       text :description
       varchar :reporter, size: 255  # actor name (e.g., pi-agent, user-1)
       varchar :trace_id, size: 255  # link to OTEL trace
-      jsonb :environment, default: Sequel.lit("'{}'::jsonb")  # machine, version, services, etc
-      varchar :status, size: 50, default: "open"  # open, wontfix, fixed, duplicate
+      jsonb :environment, default: Sequel.lit("'{}'::jsonb") # machine, version, services, etc
+      varchar :status, size: 50, default: "open" # open, wontfix, fixed, duplicate
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP
       column :tags, "text[]", default: Sequel.lit("'{}'::text[]")
@@ -25,14 +25,14 @@ Sequel.migration do
     # recommendations table: patterns and suggestions
     create_table?(:recommendations) do
       serial :id, primary_key: true
-      varchar :category, size: 50  # error_cluster, feature_request, cascade, friction, performance
+      varchar :category, size: 50 # error_cluster, feature_request, cascade, friction, performance
       varchar :pattern, size: 500
-      integer :frequency  # N occurrences
+      integer :frequency # N occurrences
       varchar :severity, size: 20
-      column :affected_actors, "text[]", default: Sequel.lit("'{}'::text[]")  # list of reporters
+      column :affected_actors, "text[]", default: Sequel.lit("'{}'::text[]") # list of reporters
       text :recommendation
-      varchar :action, size: 100  # file_bug, add_to_backlog, improve_docs, dismiss
-      float :score  # urgency × impact
+      varchar :action, size: 100 # file_bug, add_to_backlog, improve_docs, dismiss
+      float :score # urgency × impact
       timestamptz :generated_at, default: Sequel::CURRENT_TIMESTAMP
       boolean :acted_on, default: false
       integer :related_issue_id, foreign_key: :operational_feedback

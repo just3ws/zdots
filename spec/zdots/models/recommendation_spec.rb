@@ -15,13 +15,12 @@ RSpec.describe Zdots::Models::Recommendation, :integration do
 
   around do |example|
     # Clear tables before/after each test
-    begin
-      Zdots.db[:recommendations].delete
-      example.run
-      Zdots.db[:recommendations].delete
-    rescue StandardError
-      example.run
-    end
+
+    Zdots.db[:recommendations].delete
+    example.run
+    Zdots.db[:recommendations].delete
+  rescue StandardError
+    example.run
   end
 
   describe ".calculate_score" do
@@ -104,7 +103,7 @@ RSpec.describe Zdots::Models::Recommendation, :integration do
         pattern: "High priority error",
         frequency: 5,
         severity: "high",
-        affected_actors: ["agent-1", "agent-2"],
+        affected_actors: %w[agent-1 agent-2],
         recommendation: "Fix this now",
         action: "file_bug",
         score: 8.0

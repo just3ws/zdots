@@ -8,7 +8,7 @@ module Zdots
     class Publisher
       def initialize(source_id)
         @source_id = source_id
-        @source_dir = File.join(ENV["HOME"], ".local/state/zdots/ingest-sources", @source_id)
+        @source_dir = File.join(Dir.home, ".local/state/zdots/ingest-sources", @source_id)
       end
 
       # Burns subtitles into a video clip for a given segment.
@@ -24,7 +24,7 @@ module Zdots
         duration = end_sec - start_sec
 
         # FFmpeg command to extract and burn subtitles
-        # We use a complex filter to burn the subtitles. 
+        # We use a complex filter to burn the subtitles.
         # Note: the subtitles filter requires the path to be escaped properly if it contains colons, etc.
         # Z-311: block form, not string form. In a gsub *string* replacement
         # \' is the post-match backreference, so the string version silently
@@ -35,7 +35,7 @@ module Zdots
         # one is argv-form (Open3.capture3(*cmd)) so it only ever corrupted the
         # filter argument.
         vtt_escaped = vtt_file.gsub("'") { "\\'" }.gsub(":") { "\\:" }
-        
+
         cmd = [
           "ffmpeg", "-y",
           "-ss", start_sec.to_s,
@@ -48,8 +48,8 @@ module Zdots
           out_path
         ]
 
-        stdout, stderr, status = Open3.capture3(*cmd)
-        
+        _, stderr, status = Open3.capture3(*cmd)
+
         if status.success?
           [true, out_path]
         else

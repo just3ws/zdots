@@ -12,7 +12,7 @@ Sequel.migration do
       String :speaker
       String :content, null: false
       column :embedding, "vector(768)"
-      
+
       DateTime :created_at, default: Sequel.function(:now)
       DateTime :updated_at, default: Sequel.function(:now)
 

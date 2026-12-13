@@ -13,7 +13,7 @@ module Zdots
     # Strips nav/footer/aside/script/style before converting HTML→Markdown.
     module WebpageAdapter
       MAX_REDIRECTS = 5
-      USER_AGENT    = "zdots-ingest/1.0 (+https://github.com/just3ws/zdots)".freeze
+      USER_AGENT    = "zdots-ingest/1.0 (+https://github.com/just3ws/zdots)"
 
       def self.fetch(uri_string)
         fetched_at = Time.now.utc.iso8601
@@ -21,7 +21,7 @@ module Zdots
         html       = get(uri)
         doc        = Nokogiri::HTML(html)
 
-        title    = doc.at_css("title")&.text&.strip
+        title = doc.at_css("title")&.text&.strip
         doc.search("script, style, nav, footer, aside, header").remove
         body_md  = ReverseMarkdown.convert(doc.at_css("main, article, body").to_s,
                                            unknown_tags: :bypass, github_flavored: true).strip
@@ -29,12 +29,12 @@ module Zdots
 
         {
           source_type: "webpage",
-          uri:         uri_string,
-          title:       title,
-          body_md:     body_md,
-          checksum:    checksum,
-          provenance:  { fetched_at: fetched_at, content_length: html.bytesize },
-          fetched_at:  fetched_at
+          uri: uri_string,
+          title: title,
+          body_md: body_md,
+          checksum: checksum,
+          provenance: { fetched_at: fetched_at, content_length: html.bytesize },
+          fetched_at: fetched_at
         }
       end
 

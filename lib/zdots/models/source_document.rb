@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Zdots
   module Models
     class SourceDocument < Sequel::Model(:source_document)
@@ -8,7 +9,7 @@ module Zdots
       encrypted_attribute :body_md
 
       def self.upsert_by_uri(uri:, source_type:, title: nil, body_md: nil,
-                              checksum: nil, provenance: {}, fetched_at: nil)
+                             checksum: nil, provenance: {}, fetched_at: nil)
         existing = where(uri: uri).first
         if existing
           existing.update(title: title, body_md: body_md, checksum: checksum,

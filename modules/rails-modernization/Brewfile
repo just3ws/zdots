@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Optional Rails modernization dependencies.
 #
 # Install only when doing legacy Rails build-only analysis:

@@ -6,7 +6,7 @@ Sequel.migration do
       serial :id, primary_key: true
       varchar :fact_key, size: 255, null: false
       jsonb :fact_value, null: false
-      varchar :source, size: 50, default: "scan_script"  # scan_script | manual
+      varchar :source, size: 50, default: "scan_script" # scan_script | manual
       timestamptz :recorded_at, null: false
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP

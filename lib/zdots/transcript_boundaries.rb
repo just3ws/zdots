@@ -22,11 +22,12 @@ module Zdots
 
     def load_jingles(path = DEFAULT_JINGLES)
       return [] unless File.exist?(path)
-      Array(YAML.safe_load(File.read(path))).map do |j|
+
+      Array(YAML.safe_load_file(path)).map do |j|
         {
-          id:        j["id"],
+          id: j["id"],
           has_lyrics: j.fetch("has_lyrics", false),
-          phrases:   Array(j["detect_phrases"]).map { |p| norm(p) },
+          phrases: Array(j["detect_phrases"]).map { |p| norm(p) },
           end_anchor: j["end_anchor"] && norm(j["end_anchor"])
         }
       end
@@ -36,28 +37,28 @@ module Zdots
     def segments_from_whisper(json_path)
       doc  = JSON.parse(File.read(json_path))
       segs = doc["transcription"] || doc["segments"] || []
-      segs.map { |s|
+      segs.map do |s|
         off = s["offsets"] || {}
         { from: (s["start"] || off["from"] || 0).to_f / 1000.0,
-          to:   (s["end"]   || off["to"]   || 0).to_f / 1000.0,
+          to: (s["end"] || off["to"] || 0).to_f / 1000.0,
           text: s["text"].to_s }
-      }.sort_by { |s| s[:from] }
+      end.sort_by { |s| s[:from] }
     end
 
     # Returns the `recording` metadata hash. duration_sec falls back to the last
     # segment's end when unknown.
     def detect(segments, duration_sec, jingles)
-      dur = (duration_sec && duration_sec > 0 ? duration_sec.to_f : (segments.last&.fetch(:to) || 0.0))
+      dur = (duration_sec&.positive? ? duration_sec.to_f : (segments.last&.fetch(:to) || 0.0))
       return no_jingle(segments, dur) if segments.empty? || jingles.empty?
 
       intro = detect_intro(segments, jingles)
       outro = detect_outro(segments, dur, jingles)
 
       rec = {
-        "duration_sec"        => round(dur),
-        "interview_start_sec" => round(intro ? intro["end_sec"]   : (segments.first[:from])),
-        "interview_end_sec"   => round(outro ? outro["start_sec"] : dur),
-        "has_lyrics"          => [intro, outro].compact.any? { |b| b["has_lyrics"] }
+        "duration_sec" => round(dur),
+        "interview_start_sec" => round(intro ? intro["end_sec"] : segments.first[:from]),
+        "interview_end_sec" => round(outro ? outro["start_sec"] : dur),
+        "has_lyrics" => [intro, outro].compact.any? { |b| b["has_lyrics"] }
       }
       rec["intro"] = intro if intro
       rec["outro"] = outro if outro
@@ -72,6 +73,7 @@ module Zdots
       hit_lyrics = false
       segments.each_with_index do |s, i|
         break if s[:from] > EDGE_WINDOW_SEC
+
         j = match(s, jingles)
         if j
           last = i
@@ -81,7 +83,8 @@ module Zdots
           break
         end
       end
-      return nil if last < 0
+      return nil if last.negative?
+
       { "start_sec" => round(segments.first[:from]), "end_sec" => round(segments[last][:to]),
         "kind" => "theme_song", "has_lyrics" => hit_lyrics }
     end
@@ -92,6 +95,7 @@ module Zdots
       segments.each_index.reverse_each do |i|
         s = segments[i]
         break if s[:to] < dur - EDGE_WINDOW_SEC
+
         j = match(s, jingles)
         if j
           last = i
@@ -100,7 +104,8 @@ module Zdots
           break
         end
       end
-      return nil if last < 0
+      return nil if last.negative?
+
       { "start_sec" => round(segments[last][:from]), "end_sec" => round(dur),
         "kind" => "theme_song", "has_lyrics" => hit_lyrics }
     end
@@ -138,6 +143,7 @@ end
 # --- self-check: ruby lib/zdots/transcript_boundaries.rb --------------------
 if __FILE__ == $PROGRAM_NAME
   include Zdots
+
   jingles = [{ id: "ug", has_lyrics: true,
                phrases: ["plethora of information", "user groups with lots to say"],
                end_anchor: "ugtastic.com" }]

@@ -30,7 +30,7 @@ RSpec.describe Zdots::Jobs::Embed do
     end
 
     it "hard-splits a single token longer than the budget" do
-      giant = "x" * (max * 2 + 50)
+      giant = "x" * ((max * 2) + 50)
       chunks = job.send(:chunk, giant)
       expect(chunks.size).to eq(3)
       expect(chunks).to all(satisfy { |c| c.length <= max })

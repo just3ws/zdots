@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Z-316: the propose half of the policy audit trail. Z-241 added approved_by to
 # both tables but missed created_by, so PoliciesController#propose raised
 # NoMethodError and every REST policy proposal returned 500.

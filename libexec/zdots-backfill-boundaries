@@ -42,6 +42,7 @@ written = jingle = plain = 0
 jsons.sort.each do |json|
   segs = Zdots::TranscriptBoundaries.segments_from_whisper(json)
   next if segs.empty?
+
   rec = Zdots::TranscriptBoundaries.detect(segs, nil, jingles)
   rec["has_lyrics"] ? (jingle += 1) : (plain += 1)
   tag = rec["has_lyrics"] ? "JINGLE" : "plain "

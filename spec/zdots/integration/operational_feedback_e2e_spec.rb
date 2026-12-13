@@ -17,15 +17,14 @@ RSpec.describe "Operational Feedback System E2E", :integration do
 
   around do |example|
     # Clear tables before/after test
-    begin
-      Zdots.db[:recommendations].delete
-      Zdots.db[:operational_feedback].delete
-      example.run
-      Zdots.db[:recommendations].delete
-      Zdots.db[:operational_feedback].delete
-    rescue StandardError
-      example.run
-    end
+
+    Zdots.db[:recommendations].delete
+    Zdots.db[:operational_feedback].delete
+    example.run
+    Zdots.db[:recommendations].delete
+    Zdots.db[:operational_feedback].delete
+  rescue StandardError
+    example.run
   end
 
   it "demonstrates the complete feedback loop: report → analyze → recommend → act" do
@@ -46,11 +45,11 @@ RSpec.describe "Operational Feedback System E2E", :integration do
     feedback2 = Zdots::Models::OperationalFeedback.create(
       report_type: "error",
       severity: "high",
-      title: "PHI scrubber timeout on large inputs",  # Same title for grouping
+      title: "PHI scrubber timeout on large inputs", # Same title for grouping
       description: "Debugging payload >30MB stalls",
       reporter: "aider-agent",
       status: "open",
-      created_at: Time.now - (12 * 3600)  # 12 hours ago
+      created_at: Time.now - (12 * 3600) # 12 hours ago
     )
 
     # Step 2b: Third report needed to reach threshold (3+)
@@ -61,7 +60,7 @@ RSpec.describe "Operational Feedback System E2E", :integration do
       description: "Another timeout report",
       reporter: "deploy-bot",
       status: "open",
-      created_at: Time.now - (1 * 86400)  # 1 day ago
+      created_at: Time.now - (1 * 86_400) # 1 day ago
     )
 
     expect(feedback2.id).not_to eq(feedback1.id)
@@ -85,7 +84,7 @@ RSpec.describe "Operational Feedback System E2E", :integration do
     # Should have detected the error cluster
     error_rec = recommendations.find { |r| r.category == "error_cluster" }
     expect(error_rec).not_to be_nil
-    expect(error_rec.frequency).to eq(3)  # All 3 similar errors grouped together
+    expect(error_rec.frequency).to eq(3) # All 3 similar errors grouped together
     expect(error_rec.severity).to eq("high")
     expect(error_rec.score).to be > 0
     expect(error_rec.acted_on).to be false
@@ -150,7 +149,7 @@ RSpec.describe "Operational Feedback System E2E", :integration do
         description: "Can't connect to DB",
         reporter: "worker-#{i}",
         status: "open",
-        created_at: Time.now - (i * 3600)  # Spread across hours
+        created_at: Time.now - (i * 3600) # Spread across hours
       )
     end
 
@@ -162,7 +161,7 @@ RSpec.describe "Operational Feedback System E2E", :integration do
       description: "Button color wrong",
       reporter: "user-1",
       status: "open",
-      created_at: Time.now - (30 * 86400)  # 30 days ago
+      created_at: Time.now - (30 * 86_400) # 30 days ago
     )
 
     job = double("job", id: SecureRandom.uuid, payload: {})

@@ -22,13 +22,13 @@ module Zdots
         ds = ds.where(severity: filters[:severity]) if filters[:severity]
         ds = ds.where(category: filters[:category]) if filters[:category]
         ds = ds.where(acted_on: false) if filters[:unacted]
-        ds = ds.where(Sequel.lit("generated_at > ?", Time.now - (filters[:days].to_i * 86400))) if filters[:days]
+        ds = ds.where(Sequel.lit("generated_at > ?", Time.now - (filters[:days].to_i * 86_400))) if filters[:days]
 
         ds.order(Sequel.desc(:score)).limit(limit).all
       end
 
       # Mark this recommendation as acted on
-      def mark_acted_on!(related_backlog_id = nil)
+      def mark_acted_on!(_related_backlog_id = nil)
         update(acted_on: true, updated_at: Time.now)
       end
 
@@ -43,7 +43,7 @@ module Zdots
         }
         weight = severity_weight[severity] || 0.5
         score = (frequency * weight * affected_count) / [days_since_first, 1].max.to_f
-        [score, 10.0].min  # Cap at 10.0 for practical use
+        [score, 10.0].min # Cap at 10.0 for practical use
       end
     end
   end

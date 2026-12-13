@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Cross-system correlation references are separate from canonical media identity.
 # One media source may participate in multiple business journeys over time.
 Sequel.migration do

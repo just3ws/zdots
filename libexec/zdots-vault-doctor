@@ -118,13 +118,12 @@ end
 # ── frontmatter + word count ─────────────────────────────────────────────────
 def parse_doc(path)
   text = File.read(path, encoding: "UTF-8")
-  fm, body = {}, text
-  if text.start_with?("---")
-    if (idx = text.index("\n---", 3))
-      fm = YAML.safe_load(text[3...idx], permitted_classes: [Date, Time]) || {}
-      fm = {} unless fm.is_a?(Hash)
-      body = text[(idx + 4)..] || ""
-    end
+  fm = {}
+  body = text
+  if text.start_with?("---") && (idx = text.index("\n---", 3))
+    fm = YAML.safe_load(text[3...idx], permitted_classes: [Date, Time]) || {}
+    fm = {} unless fm.is_a?(Hash)
+    body = text[(idx + 4)..] || ""
   end
   [fm, body]
 rescue StandardError
@@ -153,7 +152,8 @@ def score_doc(id, path, inbound, cadence_days)
 
   ad = age_days(fm, path)
   if ad && ad > cadence_days
-    score += WEIGHTS[:stale]; fired << { rule: "stale", detail: "#{ad}d old > #{cadence_days}d cadence" }
+    score += WEIGHTS[:stale]
+    fired << { rule: "stale", detail: "#{ad}d old > #{cadence_days}d cadence" }
   end
 
   broken = body.scan(MD_LINK).map { |_t, target,| target }.uniq.reject do |target|
@@ -161,24 +161,29 @@ def score_doc(id, path, inbound, cadence_days)
   end
   unless broken.empty?
     pts = [broken.size * WEIGHTS[:broken_link], CAPS[:broken_link]].min
-    score += pts; fired << { rule: "broken-link", detail: "#{broken.size} dangling: #{broken.first(3).join(', ')}" }
+    score += pts
+    fired << { rule: "broken-link", detail: "#{broken.size} dangling: #{broken.first(3).join(', ')}" }
   end
 
   m = body.scan(MARKERS).size
   if m.positive?
     pts = [m * WEIGHTS[:unverified], CAPS[:unverified]].min
-    score += pts; fired << { rule: "unverified", detail: "#{m} markers" }
+    score += pts
+    fired << { rule: "unverified", detail: "#{m} markers" }
   end
 
   if words < THIN_WORDS
-    score += WEIGHTS[:thin]; fired << { rule: "thin", detail: "#{words} words" }
+    score += WEIGHTS[:thin]
+    fired << { rule: "thin", detail: "#{words} words" }
   elsif words > OVERSIZED_WORDS
-    score += WEIGHTS[:oversized]; fired << { rule: "oversized", detail: "#{words} words — split candidate" }
+    score += WEIGHTS[:oversized]
+    fired << { rule: "oversized", detail: "#{words} words — split candidate" }
   end
 
   base = File.basename(id, ".md")
   if inbound[base].to_i.zero? && !INDEX_LIKE.include?(base)
-    score += WEIGHTS[:orphan]; fired << { rule: "orphan", detail: "no inbound links" }
+    score += WEIGHTS[:orphan]
+    fired << { rule: "orphan", detail: "no inbound links" }
   end
 
   { id: id, score: score, words: words, age_days: ad, fired: fired,
@@ -207,7 +212,7 @@ def inbound_counts(docs)
   inbound = Hash.new(0)
   docs.each_value do |path|
     _fm, body = parse_doc(path)
-    body.scan(MD_LINK).each { |_t, target,| inbound[File.basename(target, ".md")] += 1 }
+    body.scan(MD_LINK).each_value { |target,| inbound[File.basename(target, ".md")] += 1 }
   end
   inbound
 end
@@ -229,10 +234,14 @@ if (i = ARGV.index("--history"))
   id = ARGV[i + 1] or abort "usage: --history <id>"
   abort "no event log yet" unless File.exist?(EVENTS)
   File.readlines(EVENTS).each do |line|
-    row = (JSON.parse(line) rescue next)
+    row = begin
+      JSON.parse(line)
+    rescue StandardError
+      next
+    end
     next unless row["id"] == id
 
-    puts "#{row['at']}  #{row['kind']}  #{row.reject { |k, _| %w[at kind id].include?(k) }.to_json}"
+    puts "#{row['at']}  #{row['kind']}  #{row.except('at', 'kind', 'id').to_json}"
   end
   exit 0
 end
@@ -274,9 +283,9 @@ scored.each do |d|
     append_event("new-asset", id, score: d[:score], action: d[:action])
   elsif prev["last_score"] != d[:score] || prev["last_action"] != d[:action] || content_changed
     append_event("scored", id,
-                  from: { score: prev["last_score"], action: prev["last_action"] },
-                  to: { score: d[:score], action: d[:action] },
-                  fired: d[:fired].map { |f| f[:rule] }, content_changed: content_changed)
+                 from: { score: prev["last_score"], action: prev["last_action"] },
+                 to: { score: d[:score], action: d[:action] },
+                 fired: d[:fired].map { |f| f[:rule] }, content_changed: content_changed)
   end
 
   registry[id] = {
@@ -310,11 +319,11 @@ if use_llm
                "REVIEW, UPDATE, PRUNE, or SPLIT, and why. Be terse. Do not invent facts.\n\n" \
                "Path: #{d[:id]}\nRules fired: #{fired}\nOpening: #{chunk}\n"
       out, _err, status = Open3.capture3("ai-query", prompt)
-      if status.success? && !out.strip.empty?
-        clue = out.strip.gsub("\n", " ")[0, 280]
-        d[:llm_clue] = clue
-        clue_cache[key] = clue
-      end
+      next unless status.success? && !out.strip.empty?
+
+      clue = out.strip.gsub("\n", " ")[0, 280]
+      d[:llm_clue] = clue
+      clue_cache[key] = clue
     end
     save_json(CLUES, clue_cache)
   else
@@ -324,7 +333,7 @@ end
 
 if json_out
   puts JSON.pretty_generate(generated_at: now, queue: active,
-                             summary: scored.group_by { |d| d[:action] }.transform_values(&:size))
+                            summary: scored.group_by { |d| d[:action] }.transform_values(&:size))
   exit 0
 end
 

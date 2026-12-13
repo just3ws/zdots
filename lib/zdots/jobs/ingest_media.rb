@@ -90,7 +90,7 @@ module Zdots
         case name
         when "primed"    then run_primed
         when "raw"       then @raw_txt = ensure_raw
-        when "cleaned"   then stage("cleaned")   { clean_transcript(@raw_txt) }
+        when "cleaned"   then stage("cleaned") { clean_transcript(@raw_txt) }
         when "boundaries" then run_boundaries
         when "distilled" then stage("distilled") { distill(@raw_txt) }
         when "timeline"  then stage("timeline")  { extract_timeline(@raw_txt) }
@@ -109,6 +109,7 @@ module Zdots
       # continues). Failures remain isolated to this pipeline stage.
       def run_diarized
         return nil unless ENV["ZDOTS_DIARIZE"] == "1"
+
         stage("diarized") { diarize_audio }
       rescue StandardError => e
         warn "ingest_media: diarize stage failed (#{e.message}); continuing"
@@ -129,6 +130,7 @@ module Zdots
       # falls back to the title rather than failing the ingest.
       def run_primed
         return nil unless @src.primer_text.to_s.strip.empty?
+
         title = @src.title.to_s.strip
         desc  = (@src.source_snapshot || {})["description"].to_s.strip
         return nil if title.empty? && desc.empty?
@@ -158,6 +160,7 @@ module Zdots
       def run_boundaries
         json = @raw_txt&.sub(/\.txt\z/, ".json")
         return nil unless json && File.exist?(json)
+
         stage("boundaries") { detect_boundaries(json) }
       rescue StandardError => e
         warn "ingest_media: boundaries stage failed (#{e.message}); continuing"
@@ -195,16 +198,16 @@ module Zdots
       def self.known_vocabulary(source_tags = nil, primer_text = nil)
         source_tags = Array(source_tags).compact.reject(&:empty?)
         terms = []
-        
+
         if source_tags.any?
           tagged = Zdots.db[:known_terms]
-            .where(Sequel.pg_array_op(:tags).overlaps(Sequel.pg_array(source_tags, :text)))
-            .order(:canonical)
-            .limit(100)
-            .select_map(:canonical)
+                        .where(Sequel.pg_array_op(:tags).overlaps(Sequel.pg_array(source_tags, :text)))
+                        .order(:canonical)
+                        .limit(100)
+                        .select_map(:canonical)
           terms += tagged
         end
-        
+
         if terms.size < 100
           global = Zdots.db[:known_terms].where(tags: []).order(:canonical)
           global = global.exclude(canonical: terms) unless terms.empty?
@@ -244,7 +247,8 @@ module Zdots
         pending = 0
         (0...n).each do |i|
           next if upsert_run(@mid, "raw", chunk_index: i,
-            panoramic_run_id: @panoramic_context&.fetch("panoramic_run_id", nil)).status == "done"
+                                          panoramic_run_id: @panoramic_context&.fetch("panoramic_run_id", nil)).status == "done"
+
           enqueue_chunk(i, offset: i * step, n: n, wav: wav)
           pending += 1
         end
@@ -269,6 +273,7 @@ module Zdots
         out, status = Zdots.run_bounded(recipe, source_input, "--prep-only", "--out-dir", @out_base,
                                         timeout: RECIPE_TIMEOUT, merge_err: true)
         raise "prep-only failed: #{out}" unless status.success?
+
         (out[/^WAV=(.+)$/, 1] || raise("prep-only did not report WAV path")).strip
       end
 
@@ -313,7 +318,13 @@ module Zdots
         warn "pipeline_run was deleted, assuming restart/cancel"
         raise e
       rescue StandardError => e
-        pr.update(status: "failed", error_message: e.message, finished_at: Sequel::CURRENT_TIMESTAMP) rescue nil if defined?(pr) && pr
+        if defined?(pr) && pr
+          begin
+            pr.update(status: "failed", error_message: e.message, finished_at: Sequel::CURRENT_TIMESTAMP)
+          rescue StandardError
+            nil
+          end
+        end
         raise e
       end
 
@@ -335,6 +346,7 @@ module Zdots
       # ingest-time retention copy — not yet implemented.
       def require_fetchable!
         return unless @src.source_type == "local"
+
         source_input # raises with a clear message if the retention copy is gone
       end
 
@@ -343,6 +355,7 @@ module Zdots
       # Z-163: local paths aren't stored, so the file is stashed at ingest time).
       def source_input
         return @src.source_uri unless @src.source_type == "local"
+
         retained_local or raise(
           "local retention copy missing for #{@src.source_id} — the sha-keyed file under " \
           "#{RETENTION_ROOT}/_local was not found; re-run zdots-ingest-media on the original"
@@ -367,11 +380,17 @@ module Zdots
         # (a wedged download/whisper can't hang the worker) without a second
         # subprocess path. Restore streaming only if progress visibility matters.
         out, status = Zdots.run_bounded(*cmd, timeout: RECIPE_TIMEOUT, merge_err: true)
-        File.open(File.join(Dir.home, ".local/state/zsh/zdots-worker.log"), "a") { |f| f.puts out } rescue nil
+        begin
+          File.open(File.join(Dir.home, ".local/state/zsh/zdots-worker.log"), "a") { |f| f.puts out }
+        rescue StandardError
+          nil
+        end
         raise "yt-transcribe failed (exit #{status.exitstatus})" unless status.success?
+
         # raw whisper text — exclude the cleaned sibling we may have written before
         txt = Dir.glob(File.join(@out_base, "*", "*.txt")).reject { |f| f.end_with?(".cleaned.txt") }.max_by { |f| File.size(f) }
         raise "no transcript produced in #{@out_base}" unless txt
+
         txt
       end
 
@@ -390,6 +409,7 @@ module Zdots
         cmd += ["--num-speakers", hint.to_s] if hint
         stdout_err, status = Zdots.run_bounded(*cmd, timeout: RECIPE_TIMEOUT, merge_err: true)
         raise "diarize failed: #{stdout_err}" unless status.success?
+
         { path: out, params: { "engine" => "pyannote-3.1", "num_speakers" => hint } }
       end
 
@@ -413,16 +433,16 @@ module Zdots
 
         terms = Zdots.db[:known_terms]
         source_tags = Array(@src&.tags).compact.reject(&:empty?)
-        if source_tags.any?
-          terms = terms.where(
-            Sequel.|(
-              { tags: [] },
-              Sequel.pg_array_op(:tags).overlaps(Sequel.pg_array(source_tags, :text))
-            )
-          )
-        else
-          terms = terms.where(tags: [])
-        end
+        terms = if source_tags.any?
+                  terms.where(
+                    Sequel.|(
+                      { tags: [] },
+                      Sequel.pg_array_op(:tags).overlaps(Sequel.pg_array(source_tags, :text))
+                    )
+                  )
+                else
+                  terms.where(tags: [])
+                end
 
         terms.select(:canonical, :aliases, :category).each do |t|
           Array(t[:aliases]).each do |al|
@@ -431,16 +451,17 @@ module Zdots
 
             parts = al.split(/\s+/)
             regex = if parts.size > 1
-              # Allow filler words and punctuation between multi-word parts (e.g. "Firstname uh Lastname")
-              # This ensures common words that are only names when paired together don't get individually replaced.
-              pattern = "\\b" + parts.map { |p| Regexp.escape(p) }.join(filler_re) + "\\b"
-              Regexp.new(pattern, Regexp::IGNORECASE)
-            else
-              Regexp.new("\\b#{Regexp.escape(al)}\\b", Regexp::IGNORECASE)
-            end
+                      # Allow filler words and punctuation between multi-word parts (e.g. "Firstname uh Lastname")
+                      # This ensures common words that are only names when paired together don't get individually replaced.
+                      pattern = "\\b" + parts.map { |p| Regexp.escape(p) }.join(filler_re) + "\\b"
+                      Regexp.new(pattern, Regexp::IGNORECASE)
+                    else
+                      Regexp.new("\\b#{Regexp.escape(al)}\\b", Regexp::IGNORECASE)
+                    end
 
             n = text.scan(regex).size
             next if n.zero?
+
             text = text.gsub(regex, t[:canonical])
             corrections << { "from" => al, "to" => t[:canonical], "count" => n }
           end
@@ -464,68 +485,67 @@ module Zdots
       # fast, not hang the whole map/reduce. Env-overridable.
       DISTILL_LOCAL_TIMEOUT = (ENV["ZDOTS_DISTILL_LOCAL_TIMEOUT"] || 900).to_i
 
-      
-# Timeline stage: asks the LLM to extract a curated timeline of moments in JSON.
-def extract_timeline(raw_path)
-  source = timestamped_transcript(raw_path)
-  out = raw_path.sub(/\.txt\z/, ".timeline.json")
-  result, model = timeline_llm(source)
-  
-  json_str = result.gsub(/\A```(?:json)?\s*|\s*```\z/, "").strip
-  File.write(out, json_str)
-  { path: out, params: { "model" => model, "input_chars" => source.length } }
-end
+      # Timeline stage: asks the LLM to extract a curated timeline of moments in JSON.
+      def extract_timeline(raw_path)
+        source = timestamped_transcript(raw_path)
+        out = raw_path.sub(/\.txt\z/, ".timeline.json")
+        result, model = timeline_llm(source)
 
-# Embedded stage: slice the cleaned transcript into paragraphs and queue for
-# vectorization. Idempotent: clears existing chunks before re-inserting.
-def embed_chunks(raw_path)
-  cleaned = raw_path.sub(/\.txt\z/, ".cleaned.txt")
-  text = File.read(File.exist?(cleaned) ? cleaned : raw_path)
-  paragraphs = text.split(/\n\n+/).map(&:strip).reject(&:empty?)
+        json_str = result.gsub(/\A```(?:json)?\s*|\s*```\z/, "").strip
+        File.write(out, json_str)
+        { path: out, params: { "model" => model, "input_chars" => source.length } }
+      end
 
-  # Idempotency: remove stale chunks so reprocess doesn't duplicate
-  deleted = Zdots.db[:knowledge_chunks].where(media_source_id: @mid).delete
-  warn "embed_chunks: cleared #{deleted} existing chunks for source #{@mid}" if deleted > 0
+      # Embedded stage: slice the cleaned transcript into paragraphs and queue for
+      # vectorization. Idempotent: clears existing chunks before re-inserting.
+      def embed_chunks(raw_path)
+        cleaned = raw_path.sub(/\.txt\z/, ".cleaned.txt")
+        text = File.read(File.exist?(cleaned) ? cleaned : raw_path)
+        paragraphs = text.split(/\n\n+/).map(&:strip).reject(&:empty?)
 
-  paragraphs.each do |para|
-    row = Zdots.db[:knowledge_chunks].returning(:id).insert(
-      media_source_id: @mid,
-      content: para
-    ).first
-    id = row[:id]
+        # Idempotency: remove stale chunks so reprocess doesn't duplicate
+        deleted = Zdots.db[:knowledge_chunks].where(media_source_id: @mid).delete
+        warn "embed_chunks: cleared #{deleted} existing chunks for source #{@mid}" if deleted.positive?
 
-    Zdots::Models::Job.dataset.insert_conflict(target: :fingerprint, update: {
-      status: "pending", attempts: 0, error_message: nil,
-      updated_at: Sequel::CURRENT_TIMESTAMP
-    }).insert(
-      type: "embed",
-      payload: Sequel.pg_jsonb({ "table" => "knowledge_chunks", "id" => id, "text" => para }),
-      priority: 10,
-      fingerprint: Digest::MD5.hexdigest("embed-knowledge_chunk-#{id}")
-    )
-  end
-  { path: cleaned, params: { "chunks" => paragraphs.size } }
-end
+        paragraphs.each do |para|
+          row = Zdots.db[:knowledge_chunks].returning(:id).insert(
+            media_source_id: @mid,
+            content: para
+          ).first
+          id = row[:id]
 
-def timeline_llm(source)
-  [ai_distill(source, TIMELINE_TASK, TIMELINE_MAP_TASK, TIMELINE_REDUCE_TASK), "local"]
-end
+          Zdots::Models::Job.dataset.insert_conflict(target: :fingerprint, update: {
+                                                       status: "pending", attempts: 0, error_message: nil,
+                                                       updated_at: Sequel::CURRENT_TIMESTAMP
+                                                     }).insert(
+                                                       type: "embed",
+                                                       payload: Sequel.pg_jsonb({ "table" => "knowledge_chunks", "id" => id, "text" => para }),
+                                                       priority: 10,
+                                                       fingerprint: Digest::MD5.hexdigest("embed-knowledge_chunk-#{id}")
+                                                     )
+        end
+        { path: cleaned, params: { "chunks" => paragraphs.size } }
+      end
 
-TIMELINE_TASK =
-  "Extract a curated timeline of moments from this transcript. " \
-  "Output MUST be strict JSON in this exact format: " \
-  '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
+      def timeline_llm(source)
+        [ai_distill(source, TIMELINE_TASK, TIMELINE_MAP_TASK, TIMELINE_REDUCE_TASK), "local"]
+      end
 
-TIMELINE_MAP_TASK =
-  "Extract a curated timeline of moments from this transcript SEGMENT. " \
-  "Output MUST be strict JSON in this exact format: " \
-  '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
+      TIMELINE_TASK =
+        "Extract a curated timeline of moments from this transcript. " \
+        "Output MUST be strict JSON in this exact format: " \
+        '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
 
-TIMELINE_REDUCE_TASK =
-  "Below are timeline JSON snippets extracted from consecutive segments of ONE transcript. " \
-  "Merge them into a single timeline JSON. " \
-  "Output MUST be strict JSON in this exact format: " \
-  '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
+      TIMELINE_MAP_TASK =
+        "Extract a curated timeline of moments from this transcript SEGMENT. " \
+        "Output MUST be strict JSON in this exact format: " \
+        '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
+
+      TIMELINE_REDUCE_TASK =
+        "Below are timeline JSON snippets extracted from consecutive segments of ONE transcript. " \
+        "Merge them into a single timeline JSON. " \
+        "Output MUST be strict JSON in this exact format: " \
+        '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
 
       def distill_briefing(source)
         [ai_distill(source), "local"]
@@ -602,6 +622,7 @@ TIMELINE_REDUCE_TASK =
         ai_query = File.join(Zdots::ZDOTDIR, "bin", "ai-query")
         out, status = Zdots.run_bounded(ai_query, "--timeout", DISTILL_LOCAL_TIMEOUT.to_s, task, stdin_data: input, timeout: DISTILL_LOCAL_TIMEOUT)
         raise "ai-query failed (exit #{status.exitstatus})" unless status.success?
+
         # Open3 tags subprocess output with the process default_external, which is
         # US-ASCII under launchd (no LANG); the model emits UTF-8 (em-dashes, smart
         # quotes) → strip/scan blow up. The bytes are UTF-8, so retag them.
@@ -620,7 +641,7 @@ TIMELINE_REDUCE_TASK =
         File.foreach(vtt) do |ln|
           ln = ln.chomp
           if (m = ln.match(/\A(\d\d):(\d\d):(\d\d)\.\d+\s*-->/))
-            ts = format("%02d:%02d", m[1].to_i * 60 + m[2].to_i, m[3].to_i)
+            ts = format("%02d:%02d", (m[1].to_i * 60) + m[2].to_i, m[3].to_i)
           elsif ts && !ln.strip.empty?
             lines << "[#{ts}] #{ln.strip}"
             ts = nil # one tag per cue, on its first text line
@@ -630,16 +651,15 @@ TIMELINE_REDUCE_TASK =
       end
 
       def publish_clips
-        begin
-          publisher_cmd = File.join(Zdots::ZDOTDIR, "bin", "zdots-publish")
-          out, status = Zdots.run_bounded(publisher_cmd, @mid, timeout: RECIPE_TIMEOUT)
-          warn out unless out.strip.empty?
-          raise "zdots-publish failed (exit #{status.exitstatus})" unless status.success?
-          { path: nil, params: { "published" => true } }
-        rescue StandardError => e
-          File.write("/tmp/publish_crash.log", "#{e.class}: #{e.message}\n" + e.backtrace.join("\n"))
-          raise e
-        end
+        publisher_cmd = File.join(Zdots::ZDOTDIR, "bin", "zdots-publish")
+        out, status = Zdots.run_bounded(publisher_cmd, @mid, timeout: RECIPE_TIMEOUT)
+        warn out unless out.strip.empty?
+        raise "zdots-publish failed (exit #{status.exitstatus})" unless status.success?
+
+        { path: nil, params: { "published" => true } }
+      rescue StandardError => e
+        File.write("/tmp/publish_crash.log", "#{e.class}: #{e.message}\n" + e.backtrace.join("\n"))
+        raise e
       end
     end
   end

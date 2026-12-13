@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 Sequel.migration do
   up do
     create_table?(:speaker_identities) do
@@ -10,7 +12,7 @@ Sequel.migration do
 
     unless schema(:media_sources).map(&:first).include?(:speaker_map)
       alter_table(:media_sources) do
-        add_column :speaker_map, :jsonb, default: '{}'
+        add_column :speaker_map, :jsonb, default: "{}"
       end
     end
   end

@@ -6,7 +6,7 @@ module Zdots
 
     # Immutable, validated contract for the cross-repo media ingestion seam
     # (media-pipeline / bin/zdots-ingest-media -> sbin/zdots-brain ingest-media).
-    class IngestMediaPayload < Data.define(
+    IngestMediaPayload = Data.define(
       :source_uri,
       :source_type,
       :source_id,
@@ -21,7 +21,7 @@ module Zdots
       :transcript_vtt,
       :source_snapshot,
       :panoramic_meta
-    )
+    ) do
       PROFILES = %w[standard max-accuracy light].freeze
       PANORAMIC_KEYS = %w[
         panoramic_journey_id panoramic_run_id panoramic_correlation_id

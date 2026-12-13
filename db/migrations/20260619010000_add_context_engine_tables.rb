@@ -12,7 +12,7 @@ Sequel.migration do
       varchar :file_hash, size: 64, null: false
       bigint :byte_size, null: false
       timestamptz :modified_at, null: false
-      varchar :parse_status, size: 20, null: false  # parsed | parse_failed
+      varchar :parse_status, size: 20, null: false # parsed | parse_failed
       timestamptz :last_ingested_at, null: false
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP
@@ -25,7 +25,7 @@ Sequel.migration do
       varchar :source_file_hash, size: 64, null: false
       timestamptz :source_modified_at, null: false
       timestamptz :source_last_ingested_at, null: false
-      varchar :section, size: 50, null: false   # principle_candidates | evidence | counterexamples
+      varchar :section, size: 50, null: false # principle_candidates | evidence | counterexamples
       integer :chunk_index, null: false
       text :content, null: false
       varchar :content_hash, size: 64, null: false
@@ -41,8 +41,8 @@ Sequel.migration do
       varchar :canonical_key, size: 500, null: false, unique: true
       text :statement, null: false
       text :normalized_statement, null: false
-      varchar :judgment, size: 20, null: false   # required | recommended | allowed | discouraged | forbidden
-      varchar :triage_status, size: 20, null: false, default: "none"  # none | conflict
+      varchar :judgment, size: 20, null: false # required | recommended | allowed | discouraged | forbidden
+      varchar :triage_status, size: 20, null: false, default: "none" # none | conflict
       jsonb :citations, null: false, default: Sequel.lit("'[]'::jsonb")
       jsonb :source_paths, null: false, default: Sequel.lit("'[]'::jsonb")
       jsonb :conflict_judgments, null: false, default: Sequel.lit("'[]'::jsonb")
@@ -67,7 +67,7 @@ Sequel.migration do
       serial :id, primary_key: true
       foreign_key :policy_document_id, :policy_documents, null: false
       integer :version_number, null: false
-      varchar :state, size: 50, null: false, default: "draft"  # draft | active | archived
+      varchar :state, size: 50, null: false, default: "draft" # draft | active | archived
       text :content_markdown, null: false
       timestamptz :created_at, default: Sequel::CURRENT_TIMESTAMP
       timestamptz :updated_at, default: Sequel::CURRENT_TIMESTAMP
@@ -91,9 +91,9 @@ Sequel.migration do
     create_table?(:policy_gaps) do
       serial :id, primary_key: true
       text :query, null: false
-      varchar :reason, size: 20, null: false   # missing | ambiguous | conflict | low_confidence
-      varchar :lifecycle_state, size: 20, null: false, default: "open"  # open | triaged | resolved
-      varchar :priority, size: 10, null: false, default: "medium"  # low | medium | high
+      varchar :reason, size: 20, null: false # missing | ambiguous | conflict | low_confidence
+      varchar :lifecycle_state, size: 20, null: false, default: "open" # open | triaged | resolved
+      varchar :priority, size: 10, null: false, default: "medium" # low | medium | high
       timestamptz :resolved_at
       integer :resolved_by_policy_document_id
       integer :resolved_by_policy_version_id

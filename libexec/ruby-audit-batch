@@ -1,12 +1,12 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
+
 # ---
 # id: ruby-audit-batch
 # title: "Ruby Audit Batch Processor"
 # purpose: Clone multiple repos and run a diffed audit on each.
 # ---
 
-require "pathname"
 require "fileutils"
 
 def usage(status = 0)
@@ -39,7 +39,7 @@ end
 
 REPOS.each do |url|
   log "Processing: #{url}"
-  
+
   # 1. Clone
   path = `#{CLONE_BIN} #{url}`.split("\n").last
   if path.nil? || !Dir.exist?(path)
@@ -47,11 +47,11 @@ REPOS.each do |url|
     next
   end
   slug = File.basename(path).gsub(".", "-")
-  
+
   # 2. Audit (Fast mode for demo)
   log "Auditing #{slug}..."
   system("#{AUDIT_BIN} #{path} --skip flog --skip flay --no-slices --skip reek --skip rubocop --skip brakeman")
-  
+
   # 3. Diff
   log "Generating diff for #{slug}..."
   system("#{DIFF_BIN} #{slug}")

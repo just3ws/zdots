@@ -17,15 +17,14 @@ RSpec.describe Zdots::Jobs::PatternAnalysis, :integration do
 
   around do |example|
     # Clear tables before/after each test
-    begin
-      Zdots.db[:recommendations].delete
-      Zdots.db[:operational_feedback].delete
-      example.run
-      Zdots.db[:recommendations].delete
-      Zdots.db[:operational_feedback].delete
-    rescue StandardError
-      example.run
-    end
+
+    Zdots.db[:recommendations].delete
+    Zdots.db[:operational_feedback].delete
+    example.run
+    Zdots.db[:recommendations].delete
+    Zdots.db[:operational_feedback].delete
+  rescue StandardError
+    example.run
   end
 
   let(:job) { double("job", id: SecureRandom.uuid, payload: {}) }
@@ -42,7 +41,7 @@ RSpec.describe Zdots::Jobs::PatternAnalysis, :integration do
           description: "Hangs when processing >10MB",
           reporter: "agent-#{i}",
           status: "open",
-          created_at: Time.now - (i * 86400)  # Spread across days
+          created_at: Time.now - (i * 86_400) # Spread across days
         )
       end
 
@@ -113,13 +112,13 @@ RSpec.describe Zdots::Jobs::PatternAnalysis, :integration do
       )
 
       # Create error B within 5 minutes
-      error_b = Zdots::Models::OperationalFeedback.create(
+      Zdots::Models::OperationalFeedback.create(
         report_type: "error",
         title: "DB migration hangs",
         description: "Timeout during migration",
         reporter: "agent-1",
         status: "open",
-        created_at: error_a.created_at + 120  # 2 minutes later
+        created_at: error_a.created_at + 120 # 2 minutes later
       )
 
       # Repeat pattern
@@ -131,13 +130,13 @@ RSpec.describe Zdots::Jobs::PatternAnalysis, :integration do
         status: "open"
       )
 
-      error_b2 = Zdots::Models::OperationalFeedback.create(
+      Zdots::Models::OperationalFeedback.create(
         report_type: "error",
         title: "DB migration hangs",
         description: "Another migration timeout",
         reporter: "agent-2",
         status: "open",
-        created_at: error_a2.created_at + 180  # 3 minutes later
+        created_at: error_a2.created_at + 180 # 3 minutes later
       )
 
       pattern_job.run

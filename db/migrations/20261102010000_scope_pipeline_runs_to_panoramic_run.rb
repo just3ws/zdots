@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # A canonical source can be reprocessed by distinct Panoramic executions.
 # Preserve one stage history per execution, with legacy runs under a nil key.
 Sequel.migration do

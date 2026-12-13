@@ -122,7 +122,7 @@ RSpec.describe Zdots::Models::LessonIntake do
   describe ".find_ingested" do
     it "queries by source_trace_id 'ingest:<slug>'" do
       expect(Zdots::Models::Lesson).to receive(:where).with(source_trace_id: "ingest:some-slug")
-        .and_return(Zdots::Models::NullRelation.new)
+                                                      .and_return(Zdots::Models::NullRelation.new)
       intake.find_ingested("some-slug")
     end
 

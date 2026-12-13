@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Z-317: a conflict is two rows sharing a canonical_key with opposing judgments
 # -- that is what triage_status='conflict' and conflict_judgments exist to
 # record, and what PrincipleRuleExtractor groups on ([canonical_key, judgment]).

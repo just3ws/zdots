@@ -66,8 +66,8 @@ module Zdots
   class CLI
     # Tables and their encrypted columns — used by cmd_rekey and cmd_status.
     REKEY_TABLES = {
-      "lessons"         => %i[content_enc context_enc],
-      "methodologies"   => %i[content_enc],
+      "lessons" => %i[content_enc context_enc],
+      "methodologies" => %i[content_enc],
       "session_residue" => %i[summary_enc intent_enc result_enc],
       "source_document" => %i[body_md_enc]
     }.freeze
@@ -227,7 +227,11 @@ module Zdots
         end
       end
 
-      remaining = Zdots::Models::Job.pending_count(@options[:type]) rescue "?"
+      remaining = begin
+        Zdots::Models::Job.pending_count(@options[:type])
+      rescue StandardError
+        "?"
+      end
       puts "zdots-brain: worker stopped gracefully (finished current job; #{remaining} pending remain, resumable)."
     end
 
@@ -318,13 +322,17 @@ module Zdots
         enqueued += 1
       end
       puts "zdots-brain: reprocessed #{enqueued} sources matching tag #{tag.inspect}" \
-           "#{transcribe ? ' (cleared raw transcripts)' : ''}."
+           "#{' (cleared raw transcripts)' if transcribe}."
     end
 
     # Resolve a media source by exact UUID, exact source_uri, or a unique
     # uri/title substring. Disambiguate loudly rather than guess.
     def resolve_media_source(token)
-      src = (Zdots::Models::MediaSource[token] rescue nil)
+      src = begin
+        Zdots::Models::MediaSource[token]
+      rescue StandardError
+        nil
+      end
       src ||= Zdots::Models::MediaSource.first(source_uri: token)
       return src if src
 
@@ -610,14 +618,14 @@ module Zdots
         else
           # source_snapshot is write-once; never overwritten on reprocess.
           src = Zdots::Models::MediaSource.create(
-            source_type:     meta["source_type"],
-            source_uri:      uri,
-            source_id:       meta["source_id"],
-            title:           meta["title"],
-            duration_sec:    meta["duration_sec"],
-            ingest_status:   "queued",
-            primer_text:     (primer_text.empty? ? nil : primer_text),
-            tags:            Sequel.pg_array(tags, :text),
+            source_type: meta["source_type"],
+            source_uri: uri,
+            source_id: meta["source_id"],
+            title: meta["title"],
+            duration_sec: meta["duration_sec"],
+            ingest_status: "queued",
+            primer_text: (primer_text.empty? ? nil : primer_text),
+            tags: Sequel.pg_array(tags, :text),
             source_snapshot: Sequel.pg_jsonb(meta["source_snapshot"] || {})
           )
           media_source_id = src.id
@@ -685,6 +693,7 @@ module Zdots
 
       uuid = /\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i
       raise ArgumentError, "Invalid Panoramic correlation UUID" unless values.all? { |value| value.to_s.match?(uuid) }
+
       workflow_id = meta["panoramic_workflow_id"].to_s
       flow_id = meta["panoramic_flow_id"].to_s
       run_class = meta["panoramic_run_class"].to_s
@@ -752,7 +761,7 @@ module Zdots
     def cmd_reindex_embeddings
       enqueued = 0
       {
-        "lessons"       => Zdots::Models::Lesson,
+        "lessons" => Zdots::Models::Lesson,
         "methodologies" => Zdots::Models::Methodology
       }.each do |table, model|
         model.where(embedding: nil).each do |row|
@@ -978,7 +987,7 @@ module Zdots
       when "add"
         slug = args.shift or abort "usage: concept add <slug> <term>"
         term = args.join(" ")
-        term = term.empty? ? slug : term
+        term = slug if term.empty?
         c = Models::Concept.add(slug: slug, term: term, source_ref: "user")
         output = json_out ? c.to_h.to_json : "added: #{c.slug} (#{c.term})"
         puts output
@@ -988,8 +997,7 @@ module Zdots
         slug       = args.shift or abort "usage: concept alias <alias> <slug> [--disallowed]"
         disallowed = args.include?("--disallowed")
         Models::Concept.add_alias(alias_text, slug, disallowed: disallowed)
-        puts json_out ? { alias: alias_text, concept: slug, disallowed: disallowed }.to_json \
-                      : "alias '#{alias_text}' → #{slug} (disallowed=#{disallowed})"
+        puts json_out ? { alias: alias_text, concept: slug, disallowed: disallowed }.to_json : "alias '#{alias_text}' → #{slug} (disallowed=#{disallowed})"
 
       when "link"
         from = args.shift or abort "usage: concept link <from> <relation> <to>"
@@ -1200,9 +1208,18 @@ module Zdots
 
       enc_coverage = REKEY_TABLES.flat_map do |tbl, cols|
         cols.filter_map do |col|
-          schema_cols = db[tbl.to_sym].columns rescue []
+          schema_cols = begin
+            db[tbl.to_sym].columns
+          rescue StandardError
+            []
+          end
           next unless schema_cols.include?(col)
-          count = db[tbl.to_sym].exclude(col => nil).count rescue 0
+
+          count = begin
+            db[tbl.to_sym].exclude(col => nil).count
+          rescue StandardError
+            0
+          end
           ["#{tbl}.#{col}", count]
         end
       end.to_h

@@ -47,17 +47,17 @@ RSpec.describe "Zdots RBS Runtime Contracts" do
     end
 
     it "rejects missing source_uri, unknown whisper profiles, and invalid speaker counts" do
-      expect {
+      expect do
         described_class.from_hash({ "source_uri" => "  " }, env: {})
-      }.to raise_error(Zdots::Contracts::Error, /source_uri is required/)
+      end.to raise_error(Zdots::Contracts::Error, /source_uri is required/)
 
-      expect {
+      expect do
         described_class.from_hash(valid_raw.merge("profile" => "turbo-ultra"), env: {})
-      }.to raise_error(Zdots::Contracts::Error, /unsupported whisper profile/)
+      end.to raise_error(Zdots::Contracts::Error, /unsupported whisper profile/)
 
-      expect {
+      expect do
         described_class.from_hash(valid_raw.merge("num_speakers" => 0), env: {})
-      }.to raise_error(Zdots::Contracts::Error, /num_speakers must be a positive Integer/)
+      end.to raise_error(Zdots::Contracts::Error, /num_speakers must be a positive Integer/)
     end
   end
 
@@ -87,14 +87,14 @@ RSpec.describe "Zdots RBS Runtime Contracts" do
     end
 
     it "rejects unknown pipeline event names" do
-      expect {
+      expect do
         described_class.new(
           ts: "2026-11-14T00:00:00.000Z",
           job_id: "job-1",
           job_type: "ingest_media",
           event: "paused"
         )
-      }.to raise_error(ArgumentError, /invalid pipeline event/)
+      end.to raise_error(ArgumentError, /invalid pipeline event/)
     end
   end
 end

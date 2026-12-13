@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "yaml"
-require "pathname"
 require "time"
 require "fileutils"
 
@@ -38,7 +37,7 @@ module Zdots
     def available_migrations
       return [] unless MIGRATIONS_PATH.exist?
 
-      Dir.glob("#{MIGRATIONS_PATH}/202601*.yaml").sort.map do |path|
+      Dir.glob("#{MIGRATIONS_PATH}/202601*.yaml").map do |path|
         MigrationFile.new(path)
       end
     end
@@ -75,14 +74,14 @@ module Zdots
     private
 
     def load_version_file
-      if @path.exist?
-        @version_data = YAML.safe_load(File.read(@path), permitted_classes: [Symbol]) || {}
-      else
-        @version_data = {
-          "current_version" => "2026-06-01",
-          "migrations_applied" => []
-        }
-      end
+      @version_data = if @path.exist?
+                        YAML.safe_load_file(@path, permitted_classes: [Symbol]) || {}
+                      else
+                        {
+                          "current_version" => "2026-06-01",
+                          "migrations_applied" => []
+                        }
+                      end
     end
 
     # Helper class to parse migration files
@@ -91,7 +90,7 @@ module Zdots
 
       def initialize(path)
         @path = Pathname.new(path)
-        @data = YAML.safe_load(File.read(path), permitted_classes: [Symbol]) || {}
+        @data = YAML.safe_load_file(path, permitted_classes: [Symbol]) || {}
       end
 
       def version

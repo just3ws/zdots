@@ -48,7 +48,13 @@ module Zdots
         warn "pipeline_run was deleted, assuming restart/cancel"
         raise e
       rescue StandardError => e
-        pr&.update(status: "failed", error_message: e.message, finished_at: Sequel::CURRENT_TIMESTAMP) rescue nil if defined?(pr)
+        if defined?(pr)
+          begin
+            pr&.update(status: "failed", error_message: e.message, finished_at: Sequel::CURRENT_TIMESTAMP)
+          rescue StandardError
+            nil
+          end
+        end
         raise e
       end
 
@@ -62,7 +68,7 @@ module Zdots
         panoramic_run_id = panoramic_context["panoramic_run_id"]
         runs = Models::PipelineRun.where(media_source_id: mid, stage: "raw", panoramic_run_id: panoramic_run_id)
         done = runs
-                                  .exclude(chunk_index: nil).where(status: "done").count
+               .exclude(chunk_index: nil).where(status: "done").count
         return if done < n
 
         begin
@@ -110,15 +116,16 @@ module Zdots
       def self.levenshtein(a, b)
         m = a.length
         n = b.length
-        return n if m == 0
-        return m if n == 0
+        return n if m.zero?
+        return m if n.zero?
+
         prev = (0..n).to_a
         curr = Array.new(n + 1, 0)
         (1..m).each do |i|
           curr[0] = i
           (1..n).each do |j|
-            cost = (a[i-1] == b[j-1] && !a[i-1].empty?) ? 0 : 1
-            curr[j] = [curr[j-1] + 1, prev[j] + 1, prev[j-1] + cost].min
+            cost = a[i - 1] == b[j - 1] && !a[i - 1].empty? ? 0 : 1
+            curr[j] = [curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost].min
           end
           prev = curr.dup
         end
@@ -145,10 +152,10 @@ module Zdots
           a_sub = a_prime.last(k)
           min_j = [k - (k / 5), 1].max
           max_j = [k + (k / 5), b_prime.length].min
-          
+
           best_j_for_k = nil
           best_dist_for_k = 9999
-          
+
           (min_j..max_j).each do |j|
             b_sub = b_prime[0...j]
             dist = levenshtein(a_sub, b_sub)
@@ -157,7 +164,7 @@ module Zdots
               best_j_for_k = j
             end
           end
-          
+
           if best_j_for_k && best_dist_for_k <= (k / 10)
             best_match = best_j_for_k
             break
@@ -185,14 +192,16 @@ module Zdots
         cmd = [recipe, "--from-wav", p.fetch("wav"),
                "--offset-sec", p.fetch("offset_sec").to_s,
                "--window-sec", p.fetch("window_sec").to_s,
-               "--output-base", base, "--profile", (p["profile"] || "standard")]
+               "--output-base", base, "--profile", p["profile"] || "standard"]
         vocab = IngestMedia.known_vocabulary(@src.tags, @src.primer_text)
         cmd += ["--prompt", vocab] unless vocab.empty?
         puts "  --> chunk #{i}: #{cmd.join(' ')}"
         out, status = Zdots.run_bounded(*cmd, timeout: IngestMedia::RECIPE_TIMEOUT, merge_err: true)
         raise "chunk #{i} failed: #{out}" unless status.success?
+
         txt = "#{base}.txt"
         raise "chunk #{i} produced no transcript at #{txt}" unless File.file?(txt)
+
         txt
       end
     end
@@ -216,5 +225,6 @@ if __FILE__ == $PROGRAM_NAME
   ) == "intro one two three four five six seven eight nine ten eleven post"
   # unrelated windows must NOT over-merge (no words dropped)
   raise "no-merge"    unless s.splice("the quick brown fox", "lazy dog runs fast") == "the quick brown fox lazy dog runs fast"
+
   puts "transcribe_chunk splice: OK"
 end

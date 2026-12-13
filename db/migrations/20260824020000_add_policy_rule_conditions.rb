@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Z-316 follow-on: the third column in the same Z-241 omission. The policy
 # propose API accepts a per-rule `conditions` object (PoliciesController#propose
 # line 63, parsed at line 142) but policy_rules has no such column, so

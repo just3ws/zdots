@@ -16,16 +16,16 @@ module Zdots
 
         # Semantic search against chunks
         chunks = Zdots.db[:knowledge_chunks]
-          .join(:media_sources, id: :media_source_id)
-          .select(
-            Sequel[:knowledge_chunks][:content],
-            Sequel[:knowledge_chunks][:start_sec],
-            Sequel[:media_sources][:title],
-            Sequel.lit("embedding <=> ?::vector AS distance", vec_literal)
-          )
-          .order(Sequel.lit("distance"))
-          .limit(limit)
-          .all
+                      .join(:media_sources, id: :media_source_id)
+                      .select(
+                        Sequel[:knowledge_chunks][:content],
+                        Sequel[:knowledge_chunks][:start_sec],
+                        Sequel[:media_sources][:title],
+                        Sequel.lit("embedding <=> ?::vector AS distance", vec_literal)
+                      )
+                      .order(Sequel.lit("distance"))
+                      .limit(limit)
+                      .all
 
         Success(chunks)
       end

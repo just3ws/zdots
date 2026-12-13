@@ -1,4 +1,6 @@
 #!/usr/bin/env ruby
+# frozen_string_literal: true
+
 # ---
 # id: zdots-archeologist-diagram
 # title: "Zdots Domain Diagram Generator"
@@ -16,7 +18,7 @@ def usage(io = $stdout)
   USAGE
 end
 
-if ARGV[0] == "--help" || ARGV[0] == "-h"
+if ["--help", "-h"].include?(ARGV[0])
   usage
   exit 0
 end
@@ -34,7 +36,7 @@ puts "erDiagram"
 puts "  #{model} {"
 
 data.fetch("columns", []).each do |col|
-  puts "    #{col.fetch("type")} #{col.fetch("name")}"
+  puts "    #{col.fetch('type')} #{col.fetch('name')}"
 end
 
 puts "  }"
@@ -47,5 +49,5 @@ data.fetch("associations", []).each do |assoc|
              else "--"
              end
 
-  puts "  #{model} #{relation} #{assoc.fetch("class_name")} : \"#{assoc.fetch("name")}\""
+  puts "  #{model} #{relation} #{assoc.fetch('class_name')} : \"#{assoc.fetch('name')}\""
 end

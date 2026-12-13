@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "digest"
 require "yaml"
 require "time"
@@ -16,10 +17,10 @@ module Zdots
       def ingest
         results = { ingested: 0, skipped: 0, unknown_types: [] }
 
-        Dir.glob(File.join(@bundle, "**", "*.md")).sort.each do |file|
+        Dir.glob(File.join(@bundle, "**", "*.md")).each do |file|
           next if RESERVED.include?(File.basename(file))
 
-          raw  = File.read(file)
+          raw = File.read(file)
           fm, body = parse_frontmatter(raw)
 
           unless fm
@@ -48,13 +49,13 @@ module Zdots
           end
 
           doc = Models::SourceDocument.upsert_by_uri(
-            uri:         "file://#{file}",
+            uri: "file://#{file}",
             source_type: "okf",
-            title:       title,
-            body_md:     body.strip,
-            checksum:    Digest::SHA256.hexdigest(raw),
-            provenance:  { "file" => file, "okf_type" => type_str.to_s, "bundle" => @bundle },
-            fetched_at:  fetched_at
+            title: title,
+            body_md: body.strip,
+            checksum: Digest::SHA256.hexdigest(raw),
+            provenance: { "file" => file, "okf_type" => type_str.to_s, "bundle" => @bundle },
+            fetched_at: fetched_at
           )
 
           # Type-bridge: OKF type + tags → concept slugs via concept_alias
@@ -83,8 +84,10 @@ module Zdots
 
       def parse_frontmatter(raw)
         return [nil, raw] unless raw.start_with?("---\n")
+
         close = raw.index("\n---\n", 4)
         return [nil, raw] if close.nil?
+
         fm = YAML.safe_load(raw[4...close], permitted_classes: [Symbol, Date, Time])
         [fm, raw[(close + 5)..]]
       rescue StandardError

@@ -43,8 +43,6 @@ module Zdots
         _scrub(str)
       end
 
-      private
-
       # _check_suppress — invoke zdots-phi-scrub --check on input.
       # Returns true if input matches a suppress pattern, false otherwise.
       # Exit code: 0 → match (return true); 1 → no match (return false).
@@ -63,6 +61,7 @@ module Zdots
         unless status.success?
           raise SuppressedError, "input matches a suppress-flagged pattern"
         end
+
         # capture2 tags the pipe with default_external, which is US-ASCII under
         # launchd (no locale env). The binary emits UTF-8 bytes — retag, and
         # scrub any invalid sequences so downstream embed/DB ops don't raise.

@@ -32,7 +32,7 @@ end
 publisher = Zdots::AI::Publisher.new(source_id)
 
 # Try to find the timeline file
-source_dir = File.join(ENV["HOME"], ".local/state/zdots/ingest-sources", source_id)
+source_dir = File.join(Dir.home, ".local/state/zdots/ingest-sources", source_id)
 timeline_files = Dir.glob(File.join(source_dir, "*/*.timeline.json")) + Dir.glob(File.join(source_dir, "*.timeline.json"))
 
 if timeline_files.empty?
@@ -65,7 +65,7 @@ clips.each_with_index do |clip, i|
   start_sec = clip["start_sec"]
   end_sec = clip["end_sec"]
   title = clip["title"] || "clip_#{i}"
-  
+
   next unless start_sec && end_sec
 
   safe_title = title.downcase.gsub(/[^a-z0-9_-]/, "_")
@@ -76,9 +76,9 @@ clips.each_with_index do |clip, i|
 
   if success
     puts "    Saved to: #{res}"
-    
+
     # Auto-publish
-    desc = "Clip: #{title}\n\n#{clip["quote"]}\n\nReason: #{clip["reason"]}"
+    desc = "Clip: #{title}\n\n#{clip['quote']}\n\nReason: #{clip['reason']}"
     publisher.push_to_social(out_file, "Highlights: #{title}", desc)
   else
     warn "    Extraction failed: #{res}"

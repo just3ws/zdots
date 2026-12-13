@@ -55,8 +55,8 @@ until args.empty?
   case (a = args.shift)
   when "--check" then check_only = true
   when "--probe"    then probe_only = true
-  when "--no-probe" then skip_probe = true   # escape hatch for the install path
-  when "-o"      then out_path = args.shift or abort("zdots-otel-phi-compile: -o needs a path")
+  when "--no-probe" then skip_probe = true # escape hatch for the install path
+  when "-o" then out_path = args.shift or abort("zdots-otel-phi-compile: -o needs a path")
   when "-h", "--help"
     # Through the Usage/options block (line 41) so --help carries a Usage: line.
     puts File.read(__FILE__).lines[3..40].join.gsub(/^# ?/, "")
@@ -87,7 +87,7 @@ registry = YAML.load_file(patterns_path).fetch("patterns")
 #     apply_extension). Anything else in a fragment is rejected loudly.
 work_ext = ENV["ZDOTS_WORK_EXT"] || File.join(Dir.home, ".config", "zdots-work")
 
-Dir.glob(File.join(work_ext, "phi-patterns.d", "*.yaml")).sort.each do |frag_path|
+Dir.glob(File.join(work_ext, "phi-patterns.d", "*.yaml")).each do |frag_path|
   Array((YAML.load_file(frag_path) || {})["patterns"]).each do |ov|
     if (target = ov["merge"])
       base_pat = registry.find { |p| p["name"] == target } or
@@ -120,13 +120,13 @@ EXT_EXPORTER_TYPES = %w[file debug].freeze
 def apply_extension(config, ext, frag_path)
   die = ->(msg) { abort("zdots-otel-phi-compile: #{frag_path}: #{msg}") }
   (ext.keys - %w[processors exporters pipelines]).empty? or
-    die.("unknown extend keys: #{(ext.keys - %w[processors exporters pipelines]).join(', ')}")
+    die.call("unknown extend keys: #{(ext.keys - %w[processors exporters pipelines]).join(', ')}")
   %w[processors exporters].each do |kind|
     (ext[kind] || {}).each do |name, body|
       config[kind] ||= {}
-      config[kind].key?(name) and die.("#{kind}.#{name} already exists in the base config")
+      config[kind].key?(name) and die.call("#{kind}.#{name} already exists in the base config")
       if kind == "exporters" && !EXT_EXPORTER_TYPES.include?(name.split("/").first)
-        die.("#{name}: an extension exporter must be file or debug")
+        die.call("#{name}: an extension exporter must be file or debug")
       end
       config[kind][name] = body
     end
@@ -135,17 +135,17 @@ def apply_extension(config, ext, frag_path)
   (ext["pipelines"] || {}).each do |name, p|
     signal, rest = name.split("/", 2)
     (EXT_SIGNALS.include?(signal) && rest && !rest.empty?) or
-      die.("#{name}: an extension pipeline is traces/<name>, logs/<name> or metrics/<name>")
-    name.end_with?("/diag") and die.("#{name}: an extension pipeline can't be a /diag tap")
-    pipelines.key?(name) and die.("pipelines.#{name} already exists in the base config")
-    p.key?("receivers") and die.("#{name}: an extension pipeline can't set receivers")
-    Array(p["exporters"]).empty? and die.("#{name}: an extension pipeline needs exporters")
+      die.call("#{name}: an extension pipeline is traces/<name>, logs/<name> or metrics/<name>")
+    name.end_with?("/diag") and die.call("#{name}: an extension pipeline can't be a /diag tap")
+    pipelines.key?(name) and die.call("pipelines.#{name} already exists in the base config")
+    p.key?("receivers") and die.call("#{name}: an extension pipeline can't set receivers")
+    Array(p["exporters"]).empty? and die.call("#{name}: an extension pipeline needs exporters")
     Array(p["exporters"]).each do |e|
-      config.dig("exporters", e) or die.("#{name}: no exporter #{e}")
-      EXT_EXPORTER_TYPES.include?(e.split("/").first) or die.("#{e}: an extension exporter must be file or debug")
+      config.dig("exporters", e) or die.call("#{name}: no exporter #{e}")
+      EXT_EXPORTER_TYPES.include?(e.split("/").first) or die.call("#{e}: an extension exporter must be file or debug")
     end
-    Array(p["processors"]).each { |pr| config.dig("processors", pr) or die.("#{name}: no processor #{pr}") }
-    base = pipelines[signal] or die.("#{name}: the base config has no #{signal} pipeline")
+    Array(p["processors"]).each { |pr| config.dig("processors", pr) or die.call("#{name}: no processor #{pr}") }
+    base = pipelines[signal] or die.call("#{name}: the base config has no #{signal} pipeline")
     fwd = "forward/ext-#{signal}"
     (config["connectors"] ||= {})[fwd] ||= {}
     base["exporters"] = Array(base["exporters"]) | [fwd]
@@ -153,7 +153,7 @@ def apply_extension(config, ext, frag_path)
   end
 end
 
-Dir.glob(File.join(work_ext, "otel.d", "*.yaml")).sort.each do |frag_path|
+Dir.glob(File.join(work_ext, "otel.d", "*.yaml")).each do |frag_path|
   frag = YAML.load_file(frag_path) || {}
   (frag.keys - OTEL_FRAGMENT_KEYS).empty? or
     abort("zdots-otel-phi-compile: #{frag_path}: unknown otel fragment keys: #{(frag.keys - OTEL_FRAGMENT_KEYS).join(', ')}")
@@ -169,11 +169,11 @@ Dir.glob(File.join(work_ext, "otel.d", "*.yaml")).sort.each do |frag_path|
       abort("zdots-otel-phi-compile: base config has no otlp http cors allowed_origins to extend")
     Array(frag["cors_origins"]).each { |o| origins << o unless origins.include?(o) }
   end
-  if (svc = frag["app_service_name"])
-    proc_def = config.dig("processors", "resource/applogs") or
-      abort("zdots-otel-phi-compile: base config has no resource/applogs processor to stamp")
-    proc_def["attributes"][0]["value"] = svc
-  end
+  next unless (svc = frag["app_service_name"])
+
+  proc_def = config.dig("processors", "resource/applogs") or
+    abort("zdots-otel-phi-compile: base config has no resource/applogs processor to stamp")
+  proc_def["attributes"][0]["value"] = svc
 end
 # ── end work-extension overlay ──────────────────────────────────────────────
 
@@ -203,6 +203,7 @@ end
 # Structural patterns are handled separately (they have no log-body role).
 def trace_value_targets(pat)
   return [] if pat["structural"]
+
   Array(pat["trace_targets"])
 end
 
@@ -238,7 +239,7 @@ config["processors"]["redaction/phi"] = {
   # p["regex"] (not fetch) + compact: structural-only patterns have no regex
   # and contribute no blocked_value (positional PHI is handled separately).
   "blocked_values" => registry.map { |p| p["regex"] }.compact.uniq,
-  "summary"        => "silent",
+  "summary" => "silent"
 }
 
 # 2. transform/phi — log bodies only, guarded to string bodies.
@@ -249,9 +250,9 @@ config["processors"]["transform/phi"] = {
       "context" => "log",
       "statements" => redact.map do |p|
         %(replace_pattern(body, "#{ottl_re(p.fetch('regex'))}", "#{ottl_repl(p.fetch('replace'))}") where IsString(body))
-      end,
-    },
-  ],
+      end
+    }
+  ]
 }
 
 # 2b. transform/phi/traces — span + spanevent attribute VALUE scrub (traces).
@@ -291,6 +292,7 @@ spanevent_statements = []
 redact.each do |p|
   targets = trace_value_targets(p)
   next if targets.empty?
+
   re   = ottl_re(p.fetch("regex"))           # VERBATIM — same as the log path.
   repl = ottl_repl_trace(p.fetch("replace")) # $$1 — capture ref.
   targets.each do |k|
@@ -330,12 +332,12 @@ registry.each do |p|
     require "securerandom"
     nonce      = SecureRandom.hex(4)
     exempt_alt = Array(s.fetch("exempt")).map { |pre| Regexp.escape(pre) }.join("|")
-    keep_re    = ottl_re("(/(?:#{exempt_alt})/)([0-9]+)")   # 2 groups: prefix, DIGITS
+    keep_re    = ottl_re("(/(?:#{exempt_alt})/)([0-9]+)") # 2 groups: prefix, DIGITS
     keep_repl  = ottl_repl_literal("${1}__KD#{nonce}_${2}__") # -> $${1}__KD<nonce>_$${2}__
     red_re     = ottl_re(s.fetch("match"))                   # generic /<seg>(/<seg>)?/<id><delim>
     red_repl   = ottl_repl_literal(s.fetch("replace"))       # -> $${1}/{id}$${2}
     rest_re    = ottl_re("__KD#{nonce}_([0-9]+)__")          # nonce-scoped: only undoes OUR keep
-    rest_repl  = ottl_repl_literal('${1}')                   # -> $${1}
+    rest_repl  = ottl_repl_literal("${1}")                   # -> $${1}
     fields.each do |field|
       span_statements << trace_stmt(field, keep_re, keep_repl)  # (1) keep
       span_statements << trace_stmt(field, red_re,  red_repl)   # (2) redact
@@ -357,8 +359,8 @@ unless span_statements.empty? && spanevent_statements.empty?
     # PHI gate: fail CLOSED on a runtime statement error (drop the batch, never
     # ship unscrubbed). Safe because of the per-statement IsString guards. This
     # does NOT fire on match-nothing — that case is caught by --probe (§6).
-    "error_mode"       => "propagate",
-    "trace_statements" => trace_groups,
+    "error_mode" => "propagate",
+    "trace_statements" => trace_groups
   }
 end
 
@@ -369,8 +371,8 @@ unless suppress.empty?
   span_conds = suppress.map { |p| %(IsMatch(name, "#{ottl_re(p.fetch('regex'))}")) }
   config["processors"]["filter/phi"] = {
     "error_mode" => "ignore",
-    "logs"   => { "log_record" => log_conds },
-    "traces" => { "span" => span_conds },
+    "logs" => { "log_record" => log_conds },
+    "traces" => { "span" => span_conds }
   }
 end
 
@@ -382,7 +384,7 @@ has_trace_transform = config["processors"].key?("transform/phi/traces")
 pipelines = config.dig("service", "pipelines") || {}
 pipelines.each do |name, p|
   pre = []
-  pre << "filter/phi"           if (name == "logs" || name == "traces") && config["processors"].key?("filter/phi")
+  pre << "filter/phi"           if %w[logs traces].include?(name) && config["processors"].key?("filter/phi")
   pre << "transform/phi"        if name == "logs"
   pre << "transform/phi/traces" if name == "traces" && has_trace_transform
   pre << "redaction/phi" unless name.to_s.end_with?("/diag")
@@ -424,14 +426,19 @@ end
 def run_phi_probe(gen_config, registry, binary)
   probes = registry.select { |p| p["probe"] }
   return true if probes.empty?
-  binary ||= File.join(ENV.fetch("HOME"), ".local", "bin", "otelcol-contrib")
+
+  binary ||= File.join(Dir.home, ".local", "bin", "otelcol-contrib")
   unless File.executable?(binary)
     warn("zdots-otel-phi-compile: PROBE SKIPPED — collector binary not found (#{binary}); " \
          "run via `otel-collector validate` so the gate is enforced")
-    return true   # do not block when the binary is genuinely absent (install path)
+    return true # do not block when the binary is genuinely absent (install path)
   end
 
-  require "json"; require "tempfile"; require "net/http"; require "timeout"; require "socket"
+  require "json"
+  require "tempfile"
+  require "net/http"
+  require "timeout"
+  require "socket"
 
   out  = Tempfile.new(["phi-probe-out", ".json"])
   cfg  = Tempfile.new(["phi-probe-cfg", ".yaml"])
@@ -443,12 +450,13 @@ def run_phi_probe(gen_config, registry, binary)
   gen["receivers"] = { "otlp" => { "protocols" => { "http" => { "endpoint" => "127.0.0.1:#{port}" } } } }
   gen["exporters"] = { "file/probe" => { "path" => out.path } }
   tp = gen.dig("service", "pipelines", "traces") or abort("probe: no traces pipeline")
-  tp["receivers"] = ["otlp"]; tp["exporters"] = ["file/probe"]
+  tp["receivers"] = ["otlp"]
+  tp["exporters"] = ["file/probe"]
   # CRITICAL: disable internal telemetry so we do NOT bind :8888 (the live
   # collector holds it). metrics.level: none stops the Prometheus reader entirely.
   gen["service"] = {
     "telemetry" => { "metrics" => { "level" => "none" }, "logs" => { "level" => "error" } },
-    "pipelines" => { "traces" => tp },   # probe traces only
+    "pipelines" => { "traces" => tp } # probe traces only
   }
   gen.delete("connectors")
   File.write(cfg.path, YAML.dump(gen))
@@ -460,13 +468,19 @@ def run_phi_probe(gen_config, registry, binary)
     # port bind error), the socket never opens and we time out -> clear message.
     Timeout.timeout(15) do
       loop do
-        if (s = (TCPSocket.new("127.0.0.1", port) rescue nil))
-          s.close; break
+        if (s = begin
+          TCPSocket.new("127.0.0.1", port)
+        rescue StandardError
+          nil
+        end)
+          s.close
+          break
         end
         # detect an early crash so we don't wait the full 15s on a dead process
         if Process.waitpid(pid, Process::WNOHANG)
           raise "probe collector exited before opening :#{port} (boot failure)"
         end
+
         sleep 0.2
       end
     end
@@ -487,33 +501,40 @@ def run_phi_probe(gen_config, registry, binary)
     return false
   ensure
     if pid
-      (Process.kill("TERM", pid); Process.wait(pid)) rescue nil
+      begin
+        (Process.kill("TERM", pid)
+         Process.wait(pid))
+      rescue StandardError
+        nil
+      end
     end
   end
 
   scrubbed = File.read(out.path)
   fails = []
   probes.each do |p|
-    Array(p["expect_absent"]).each   { |v| fails << "#{p['name']}: leaked #{v.inspect}"        if scrubbed.include?(v) }
+    Array(p["expect_absent"]).each   { |v| fails << "#{p['name']}: leaked #{v.inspect}" if scrubbed.include?(v) }
     Array(p["expect_redacted"]).each { |m| fails << "#{p['name']}: marker #{m.inspect} missing" unless scrubbed.include?(m) }
     Array(p["expect_kept"]).each     { |v| fails << "#{p['name']}: over-redacted, dropped #{v.inspect}" unless scrubbed.include?(v) }
   end
-  out.close!; cfg.close!
+  out.close!
+  cfg.close!
   return true if fails.empty?
+
   warn("zdots-otel-phi-compile: PHI PROBE FAILED — refusing to ship:")
   fails.each { |f| warn("  - #{f}") }
   false
 end
 
 unless check_only || skip_probe
-  binary = ENV["OTELCOL_BINARY"] || File.join(ENV.fetch("HOME"), ".local", "bin", "otelcol-contrib")
+  binary = ENV["OTELCOL_BINARY"] || File.join(Dir.home, ".local", "bin", "otelcol-contrib")
   run_phi_probe(out_path, registry, binary) or abort("zdots-otel-phi-compile: PHI probe gate failed")
 end
 
-exit 0 if probe_only   # --probe: gate only, do not re-announce
+exit 0 if probe_only # --probe: gate only, do not re-announce
 
 if check_only
-  File.delete(target) if File.exist?(target)
+  FileUtils.rm_f(target)
   warn("zdots-otel-phi-compile: OK — #{redact.size} redact + #{suppress.size} suppress pattern(s) compile cleanly")
 else
   warn("zdots-otel-phi-compile: wrote #{out_path} (#{redact.size} redact, #{suppress.size} suppress)")
