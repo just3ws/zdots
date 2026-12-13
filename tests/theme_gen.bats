@@ -43,7 +43,7 @@ setup() {
   printf '{"Profiles":[{"Name":"zdots (Kanagawa)","Guid":"8303DA53-8C0D-446A-B08C-79C326B7FAAB","Use Separate Colors for Light and Dark Mode":false}]}\n' > "$dp_file"
   printf '{"Profiles":[]}\n' > "$dp_dir/kanagawa-wave.json"
 
-  ZDOTS_ALFRED_PREFS_DIR="$alfred_dir" ZDOTS_ITERM_DP_PATH="$dp_file" ZDOTS_CHROME_EXT_DIRS="$tmp/chrome" \
+  ZDOTS_ALFRED_PREFS_DIR="$alfred_dir" ZDOTS_ITERM_DP_PATH="$dp_file" ZDOTS_GHOSTTY_THEMES_DIR="$tmp/ghostty" ZDOTS_CHROME_EXT_DIRS="$tmp/chrome" ZDOTS_SKIP_WALLPAPER_SYNC=1 \
     run ruby "$REPO_ROOT/libexec/zdots-theme-gen" --sync
   [ "$status" -eq 0 ]
   [ -f "$alfred_dir/themes/theme.fileimport.2D075001-4B61-4E61-8001-000000000001/theme.json" ]

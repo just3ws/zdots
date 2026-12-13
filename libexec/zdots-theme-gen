@@ -309,6 +309,29 @@ def sync_iterm2!
   end
 end
 
+def sync_ghostty!
+  themes_dir = ENV["ZDOTS_GHOSTTY_THEMES_DIR"] || File.expand_path("~/.config/ghostty/themes")
+  return puts("zdots-theme-gen: ghostty skipped (not present)") unless Dir.exist?(File.dirname(themes_dir))
+
+  variants = {
+    "kanagawa-wave" => File.join(ROOT, "assets", "kanagawa-wave", "ghostty-kanagawa-wave"),
+    "kanagawa-lotus" => File.join(ROOT, "assets", "kanagawa-lotus", "ghostty-kanagawa-lotus")
+  }
+  updated = 0
+  variants.each do |name, src|
+    die("missing Ghostty theme asset: #{src}") unless File.exist?(src)
+
+    content = File.read(src)
+    dest = File.join(themes_dir, name)
+    next if File.exist?(dest) && File.read(dest) == content
+
+    FileUtils.mkdir_p(themes_dir)
+    File.write(dest, content)
+    updated += 1
+  end
+  puts "zdots-theme-gen: ghostty themes synced (#{updated} file(s) updated)"
+end
+
 def sync_chrome!
   variants = {
     "kanagawa-wave-theme" => File.join(ROOT, "assets", "kanagawa-wave", "chrome-theme", "manifest.json"),
@@ -336,6 +359,28 @@ def sync_chrome!
   puts "zdots-theme-gen: chrome/chromium unpacked themes synced (#{updated} file(s) updated)"
 end
 
+def sync_wallpapers!
+  return if ENV["ZDOTS_SKIP_WALLPAPER_SYNC"] == "1"
+  return unless RUBY_PLATFORM.include?("darwin")
+
+  dark = system("defaults read -g AppleInterfaceStyle >/dev/null 2>&1")
+  variant = dark ? "kanagawa-wave" : "kanagawa-lotus"
+  laptop = File.expand_path(dark ? "~/Pictures/kanagawa-wave/great-wave-macbook-2560x1664-fill.png" : "~/Pictures/kanagawa-lotus/red-fuji-macbook-2560x1664-fill.png")
+  uhd = File.expand_path(dark ? "~/Pictures/kanagawa-wave/great-wave-4k-3840x2160-fill.png" : "~/Pictures/kanagawa-lotus/red-fuji-4k-3840x2160-fill.png")
+  return puts("zdots-theme-gen: wallpapers skipped (files missing)") unless File.exist?(laptop) && File.exist?(uhd)
+
+  script = <<~APPLESCRIPT
+    tell application "System Events"
+      set picture of desktop 1 to "#{laptop}"
+      if (count of desktops) >= 2 then
+        set picture of desktop 2 to "#{uhd}"
+      end if
+    end tell
+  APPLESCRIPT
+  system("osascript", "-e", script)
+  puts "zdots-theme-gen: wallpapers synced (#{variant})"
+end
+
 check = args.delete("--check")
 list  = args.delete("--list")
 sync  = args.delete("--sync")
@@ -344,7 +389,9 @@ only  = (i = args.index("--only")) ? args.delete_at(i + 1).tap { args.delete_at(
 if sync
   sync_alfred!
   sync_iterm2!
+  sync_ghostty!
   sync_chrome!
+  sync_wallpapers!
   exit 0
 end
 
