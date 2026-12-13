@@ -19,27 +19,31 @@ import (
 var hex16Re = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 type scanResult struct {
-	ingestBytes       int64
-	olderIngestBytes  int64
-	olderIngestCount  int
-	hfCacheBytes      int64
-	staleDiagFiles    []string
-	staleDiagBytes    int64
-	uvCacheBytes      int64
-	pipCacheDirs      []string
-	pipCacheBytes     int64
-	trivyCacheDirs    []string
-	trivyCacheBytes   int64
-	goCacheDir        string
-	goCacheBytes      int64
-	codexCacheBytes   int64
-	staleNpxDirs      []string
-	staleNpxBytes     int64
-	staleScratchFiles []string
-	staleScratchBytes int64
-	brewCacheDir      string
-	brewCacheBytes    int64
-	totalReclaimable  int64
+	ingestBytes        int64
+	olderIngestBytes   int64
+	olderIngestCount   int
+	hfCacheBytes       int64
+	devCacheDirs       []string
+	devCacheBytes      int64
+	browserCacheDirs   []string
+	browserCacheBytes  int64
+	staleDiagFiles     []string
+	staleDiagBytes     int64
+	uvCacheBytes       int64
+	pipCacheDirs       []string
+	pipCacheBytes      int64
+	trivyCacheDirs     []string
+	trivyCacheBytes    int64
+	goCacheDir         string
+	goCacheBytes       int64
+	codexCacheBytes    int64
+	staleNpxDirs       []string
+	staleNpxBytes      int64
+	staleScratchFiles  []string
+	staleScratchBytes  int64
+	brewCacheDir       string
+	brewCacheBytes     int64
+	totalReclaimable   int64
 }
 
 // Run executes the zdots-hygiene applet and returns an exit code.
@@ -50,12 +54,15 @@ func Run(args []string) int {
 func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 	apply := false
 	purgeCaches := false
+	purgeBrowsers := false
 	for _, arg := range args {
 		switch arg {
 		case "-f", "--apply":
 			apply = true
 		case "--purge-caches":
 			purgeCaches = true
+		case "--purge-browsers":
+			purgeBrowsers = true
 		case "-h", "--help":
 			printUsage(stdout)
 			return 0
@@ -71,6 +78,7 @@ func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 	root := tracer.Start("hygiene.run", nil)
 	root.SetAttr("apply", apply)
 	root.SetAttr("purge_caches", purgeCaches)
+	root.SetAttr("purge_browsers", purgeBrowsers)
 
 	home, _ := os.UserHomeDir()
 	now := time.Now()
@@ -78,7 +86,10 @@ func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 	scanSpan := tracer.Start("hygiene.scan", root)
 	res := scanHome(home, now, stderr)
 	if purgeCaches {
-		res.totalReclaimable += res.hfCacheBytes + res.uvCacheBytes
+		res.totalReclaimable += res.hfCacheBytes + res.uvCacheBytes + res.devCacheBytes
+	}
+	if purgeBrowsers {
+		res.totalReclaimable += res.browserCacheBytes
 	}
 	scanSpan.SetAttr("reclaimable_bytes", res.totalReclaimable)
 	scanSpan.SetAttr("stale_diag_count", len(res.staleDiagFiles))
@@ -123,22 +134,30 @@ func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 			fmtBytes(res.staleScratchBytes), len(res.staleScratchFiles), scratchDir)
 		fmt.Fprintf(stdout, " 11. Homebrew Download Cache:        %-8s\n",
 			fmtBytes(res.brewCacheBytes))
-		fmt.Fprintln(stdout, "  ─────────────────────────────────────────────────────────────")
 		if purgeCaches {
-			fmt.Fprintf(stdout, "  Total Estimated Reclaimable:      %-8s  (includes uv/HuggingFace; excludes Docker/pnpm)\n\n",
-				fmtBytes(res.totalReclaimable))
-			fmt.Fprint(stdout, "To execute, run:\n  zdots-hygiene -f --purge-caches\n")
+			fmt.Fprintf(stdout, " 12. Tool & Updater Caches:          %-8s  (%d dirs; --purge-caches)\n",
+				fmtBytes(res.devCacheBytes), len(res.devCacheDirs))
 		} else {
-			fmt.Fprintf(stdout, "  Total Estimated Reclaimable:      %-8s  (excludes uv/Docker/pnpm estimates)\n\n",
-				fmtBytes(res.totalReclaimable))
-			fmt.Fprint(stdout, "To execute, run:\n  zdots-hygiene -f\n")
+			fmt.Fprintf(stdout, " 12. Tool & Updater Caches:          retained; pass --purge-caches to clear (%s)\n",
+				fmtBytes(res.devCacheBytes))
 		}
+		if purgeBrowsers {
+			fmt.Fprintf(stdout, " 13. Browser Caches:                 %-8s  (%d dirs; --purge-browsers)\n",
+				fmtBytes(res.browserCacheBytes), len(res.browserCacheDirs))
+		} else {
+			fmt.Fprintf(stdout, " 13. Browser Caches:                 retained; pass --purge-browsers to clear (%s)\n",
+				fmtBytes(res.browserCacheBytes))
+		}
+		fmt.Fprintln(stdout, "  ─────────────────────────────────────────────────────────────")
+		fmt.Fprintf(stdout, "  Total Estimated Reclaimable:      %-8s  (excludes uv/Docker/pnpm estimates)\n\n",
+			fmtBytes(res.totalReclaimable))
+		fmt.Fprint(stdout, "To execute, run:\n  zdots-hygiene -f\n")
 		root.End(true, "")
 		return 0
 	}
 
 	applySpan := tracer.Start("hygiene.apply", root)
-	executeSweeps(home, res, purgeCaches, stdout, stderr)
+	executeSweeps(home, res, purgeCaches, purgeBrowsers, stdout, stderr)
 	applySpan.End(true, "")
 
 	if runStorage {
@@ -157,10 +176,11 @@ Usage:
   zdots-hygiene [options]
 
 Options:
-  (no flag)       Dry run mode — preview reclaimable space and actions
-  -f, --apply     Execute non-destructive cleanup sweeps
-  --purge-caches  Also purge regenerable uv & HuggingFace caches (requires -f to apply)
-  -h, --help      Show this help message
+  (no flag)         Dry run mode — preview reclaimable space and actions
+  -f, --apply       Execute non-destructive cleanup sweeps
+  --purge-caches    Also purge regenerable ~/.cache, updater, and HuggingFace caches (requires -f)
+  --purge-browsers  Also purge Chrome/Firefox/Chromium caches (requires -f)
+  -h, --help        Show this help message
 
 Actions Executed on --apply:
   1. Docker/Colima VM: Prune unused images/volumes & run fstrim inside Colima
@@ -211,6 +231,36 @@ func scanHome(home string, now time.Time, stderr io.Writer) scanResult {
 	}
 
 	res.hfCacheBytes = dirBytes(filepath.Join(home, ".cache", "huggingface"))
+
+	for _, candidate := range []string{
+		filepath.Join(home, ".cache", "act"),
+		filepath.Join(home, ".cache", "actcache"),
+		filepath.Join(home, ".cache", "chrome-devtools-mcp"),
+		filepath.Join(home, ".cache", "node"),
+		filepath.Join(home, ".cache", "selenium"),
+		filepath.Join(home, ".cache", "torch"),
+		filepath.Join(home, "Library", "Caches", "ms-playwright"),
+		filepath.Join(home, "Library", "Caches", "antigravity-updater"),
+		filepath.Join(home, "Library", "Caches", "claude-devtools-updater"),
+	} {
+		if sz := dirBytes(candidate); sz > 0 {
+			res.devCacheDirs = append(res.devCacheDirs, candidate)
+			res.devCacheBytes += sz
+		}
+	}
+
+	for _, candidate := range []string{
+		filepath.Join(home, "Library", "Caches", "Google", "Chrome"),
+		filepath.Join(home, "Library", "Caches", "Google", "Chrome-headless"),
+		filepath.Join(home, "Library", "Caches", "Google", "Chrome for Testing"),
+		filepath.Join(home, "Library", "Caches", "Firefox"),
+		filepath.Join(home, "Library", "Caches", "Chromium"),
+	} {
+		if sz := dirBytes(candidate); sz > 0 {
+			res.browserCacheDirs = append(res.browserCacheDirs, candidate)
+			res.browserCacheBytes += sz
+		}
+	}
 
 	res.uvCacheBytes = dirBytes(filepath.Join(home, ".cache", "uv"))
 	for _, candidate := range []string{
@@ -292,7 +342,7 @@ func scanHome(home string, now time.Time, stderr io.Writer) scanResult {
 	return res
 }
 
-func executeSweeps(home string, res scanResult, purgeCaches bool, stdout, stderr io.Writer) {
+func executeSweeps(home string, res scanResult, purgeCaches, purgeBrowsers bool, stdout, stderr io.Writer) {
 	fmt.Fprintln(stdout, "zdots-hygiene: executing storage hygiene sweeps...")
 
 	fmt.Fprintf(stdout, "  [hygiene] preserving durable ingest sources; no age-based deletion (%s)\n",
@@ -334,6 +384,24 @@ func executeSweeps(home string, res scanResult, purgeCaches bool, stdout, stderr
 		fmt.Fprintf(stdout, "  [hygiene] purging HuggingFace Hub cache (%s)...\n", fmtBytes(res.hfCacheBytes))
 		if err := os.RemoveAll(hfDir); err != nil {
 			fmt.Fprintf(stderr, "  [hygiene:warn] failed to remove HuggingFace cache %s: %v\n", hfDir, err)
+		}
+	}
+
+	if purgeCaches && len(res.devCacheDirs) > 0 {
+		fmt.Fprintf(stdout, "  [hygiene] purging %d tool/updater cache dirs (%s)...\n", len(res.devCacheDirs), fmtBytes(res.devCacheBytes))
+		for _, d := range res.devCacheDirs {
+			if err := os.RemoveAll(d); err != nil {
+				fmt.Fprintf(stderr, "  [hygiene:warn] failed to remove cache %s: %v\n", d, err)
+			}
+		}
+	}
+
+	if purgeBrowsers && len(res.browserCacheDirs) > 0 {
+		fmt.Fprintf(stdout, "  [hygiene] purging %d browser cache dirs (%s)...\n", len(res.browserCacheDirs), fmtBytes(res.browserCacheBytes))
+		for _, d := range res.browserCacheDirs {
+			if err := os.RemoveAll(d); err != nil {
+				fmt.Fprintf(stderr, "  [hygiene:warn] failed to remove browser cache %s: %v\n", d, err)
+			}
 		}
 	}
 
