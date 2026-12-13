@@ -96,3 +96,65 @@ func TestScanHomeDryRunAndApply(t *testing.T) {
 		t.Fatalf("dry run unexpected: code=%d out=%s", code, out.String())
 	}
 }
+
+func TestPipTrivyAndPreservedCaches(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", t.TempDir()) // isolate from host brew/go/docker-reclaim/uv
+
+	pipDir := filepath.Join(home, ".cache", "pip")
+	trivyDir := filepath.Join(home, "Library", "Caches", "trivy")
+	hfDir := filepath.Join(home, ".cache", "huggingface")
+	for _, d := range []string{pipDir, trivyDir, hfDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(pipDir, "wheel.whl"), []byte("1234567890"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(trivyDir, "trivy.db"), []byte("abcdefghij12"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hfDir, "model.bin"), []byte("keep-me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errBuf bytes.Buffer
+	code := runWithIO(nil, &out, &errBuf, false)
+	if code != 0 {
+		t.Fatalf("dry run failed: code=%d err=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "Python pip Cache:") || !strings.Contains(out.String(), "Trivy Vulnerability Cache:") {
+		t.Fatalf("expected pip and trivy in dry-run output:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "HuggingFace Hub Cache:") {
+		t.Fatalf("expected HuggingFace Hub Cache in dry-run output:\n%s", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = runWithIO([]string{"-f"}, &out, &errBuf, false)
+	if code != 0 {
+		t.Fatalf("apply failed: code=%d err=%s", code, errBuf.String())
+	}
+	if _, err := os.Stat(pipDir); !os.IsNotExist(err) {
+		t.Fatalf("expected pip cache to be removed, stat err=%v", err)
+	}
+	if _, err := os.Stat(trivyDir); !os.IsNotExist(err) {
+		t.Fatalf("expected trivy cache to be removed, stat err=%v", err)
+	}
+	if _, err := os.Stat(filepath.Join(hfDir, "model.bin")); err != nil {
+		t.Fatalf("expected huggingface cache to be preserved without --purge-caches, stat err=%v", err)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = runWithIO([]string{"-f", "--purge-caches"}, &out, &errBuf, false)
+	if code != 0 {
+		t.Fatalf("apply --purge-caches failed: code=%d err=%s", code, errBuf.String())
+	}
+	if _, err := os.Stat(hfDir); !os.IsNotExist(err) {
+		t.Fatalf("expected huggingface cache to be purged with --purge-caches, stat err=%v", err)
+	}
+}

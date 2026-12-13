@@ -22,9 +22,16 @@ type scanResult struct {
 	ingestBytes       int64
 	olderIngestBytes  int64
 	olderIngestCount  int
+	hfCacheBytes      int64
 	staleDiagFiles    []string
 	staleDiagBytes    int64
 	uvCacheBytes      int64
+	pipCacheDirs      []string
+	pipCacheBytes     int64
+	trivyCacheDirs    []string
+	trivyCacheBytes   int64
+	goCacheDir        string
+	goCacheBytes      int64
 	codexCacheBytes   int64
 	staleNpxDirs      []string
 	staleNpxBytes     int64
@@ -42,10 +49,13 @@ func Run(args []string) int {
 
 func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 	apply := false
+	purgeCaches := false
 	for _, arg := range args {
 		switch arg {
 		case "-f", "--apply":
 			apply = true
+		case "--purge-caches":
+			purgeCaches = true
 		case "-h", "--help":
 			printUsage(stdout)
 			return 0
@@ -60,12 +70,16 @@ func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 
 	root := tracer.Start("hygiene.run", nil)
 	root.SetAttr("apply", apply)
+	root.SetAttr("purge_caches", purgeCaches)
 
 	home, _ := os.UserHomeDir()
 	now := time.Now()
 
 	scanSpan := tracer.Start("hygiene.scan", root)
 	res := scanHome(home, now, stderr)
+	if purgeCaches {
+		res.totalReclaimable += res.hfCacheBytes + res.uvCacheBytes
+	}
 	scanSpan.SetAttr("reclaimable_bytes", res.totalReclaimable)
 	scanSpan.SetAttr("stale_diag_count", len(res.staleDiagFiles))
 	scanSpan.SetAttr("stale_npx_count", len(res.staleNpxDirs))
@@ -79,28 +93,52 @@ func runWithIO(args []string, stdout, stderr io.Writer, runStorage bool) int {
 		fmt.Fprintln(stdout, "Candidate Evictions:")
 		fmt.Fprintf(stdout, "  1. Durable Ingest Sources:         retained; %d files >7d (%s)\n",
 			res.olderIngestCount, fmtBytes(res.ingestBytes))
-		fmt.Fprintf(stdout, "  2. Old Logs & Rotations:           %-8s  (diagnostics >14d, archives >30d; %d files)\n",
+		if purgeCaches {
+			fmt.Fprintf(stdout, "  2. HuggingFace Hub Cache:          %-8s  (purge with --purge-caches)\n",
+				fmtBytes(res.hfCacheBytes))
+		} else {
+			fmt.Fprintf(stdout, "  2. HuggingFace Hub Cache:          retained; pass --purge-caches to clear (%s)\n",
+				fmtBytes(res.hfCacheBytes))
+		}
+		fmt.Fprintf(stdout, "  3. Old Logs & Rotations:           %-8s  (diagnostics >14d, archives >30d; %d files)\n",
 			fmtBytes(res.staleDiagBytes), len(res.staleDiagFiles))
-		fmt.Fprintf(stdout, "  3. Python uv Cache:              %-8s  (prune; actual reclaim varies)\n",
-			fmtBytes(res.uvCacheBytes))
-		fmt.Fprintf(stdout, "  4. Codex Runtimes Cache:          %-8s\n",
+		if purgeCaches {
+			fmt.Fprintf(stdout, "  4. Python uv Cache:              %-8s  (full clean with --purge-caches)\n",
+				fmtBytes(res.uvCacheBytes))
+		} else {
+			fmt.Fprintf(stdout, "  4. Python uv Cache:              %-8s  (prune; pass --purge-caches for full clean)\n",
+				fmtBytes(res.uvCacheBytes))
+		}
+		fmt.Fprintf(stdout, "  5. Python pip Cache:             %-8s\n",
+			fmtBytes(res.pipCacheBytes))
+		fmt.Fprintf(stdout, "  6. Trivy Vulnerability Cache:      %-8s\n",
+			fmtBytes(res.trivyCacheBytes))
+		fmt.Fprintf(stdout, "  7. Go Build Cache:                 %-8s\n",
+			fmtBytes(res.goCacheBytes))
+		fmt.Fprintf(stdout, "  8. Codex Runtimes Cache:           %-8s\n",
 			fmtBytes(res.codexCacheBytes))
-		fmt.Fprintf(stdout, "  5. Stale npx Runtimes (>30d):     %-8s  (%d dirs in %s)\n",
+		fmt.Fprintf(stdout, "  9. Stale npx Runtimes (>30d):      %-8s  (%d dirs in %s)\n",
 			fmtBytes(res.staleNpxBytes), len(res.staleNpxDirs), npxDir)
-		fmt.Fprintf(stdout, "  6. Stale Audio Scratch (>2d):     %-8s  (%d files in %s)\n",
+		fmt.Fprintf(stdout, " 10. Stale Audio Scratch (>2d):      %-8s  (%d files in %s)\n",
 			fmtBytes(res.staleScratchBytes), len(res.staleScratchFiles), scratchDir)
-		fmt.Fprintf(stdout, "  7. Homebrew Download Cache:       %-8s\n",
+		fmt.Fprintf(stdout, " 11. Homebrew Download Cache:        %-8s\n",
 			fmtBytes(res.brewCacheBytes))
 		fmt.Fprintln(stdout, "  ─────────────────────────────────────────────────────────────")
-		fmt.Fprintf(stdout, "  Total Estimated Reclaimable:      %-8s  (excludes uv/Docker/pnpm estimates)\n\n",
-			fmtBytes(res.totalReclaimable))
-		fmt.Fprint(stdout, "To execute, run:\n  zdots-hygiene -f\n")
+		if purgeCaches {
+			fmt.Fprintf(stdout, "  Total Estimated Reclaimable:      %-8s  (includes uv/HuggingFace; excludes Docker/pnpm)\n\n",
+				fmtBytes(res.totalReclaimable))
+			fmt.Fprint(stdout, "To execute, run:\n  zdots-hygiene -f --purge-caches\n")
+		} else {
+			fmt.Fprintf(stdout, "  Total Estimated Reclaimable:      %-8s  (excludes uv/Docker/pnpm estimates)\n\n",
+				fmtBytes(res.totalReclaimable))
+			fmt.Fprint(stdout, "To execute, run:\n  zdots-hygiene -f\n")
+		}
 		root.End(true, "")
 		return 0
 	}
 
 	applySpan := tracer.Start("hygiene.apply", root)
-	executeSweeps(home, res, stdout, stderr)
+	executeSweeps(home, res, purgeCaches, stdout, stderr)
 	applySpan.End(true, "")
 
 	if runStorage {
@@ -119,18 +157,20 @@ Usage:
   zdots-hygiene [options]
 
 Options:
-  (no flag)     Dry run mode — preview reclaimable space and actions
-  -f, --apply   Execute non-destructive cleanup sweeps
-  -h, --help    Show this help message
+  (no flag)       Dry run mode — preview reclaimable space and actions
+  -f, --apply     Execute non-destructive cleanup sweeps
+  --purge-caches  Also purge regenerable uv & HuggingFace caches (requires -f to apply)
+  -h, --help      Show this help message
 
 Actions Executed on --apply:
   1. Docker/Colima VM: Prune unused images/volumes & run fstrim inside Colima
-  2. Python uv Cache: Prune dangling entries (preserves useful cache)
-  3. Homebrew: Remove old formula bottles & clear brew download cache
-  4. Ingestion Sources: Retained source of truth; never age-pruned
-  5. Diagnostic Logs: Remove stale trace dumps (collector-diag-*.jsonl) > 14 days old
-  6. Agent Runtimes: Purge obsolete codex-runtimes cache
-  7. Package Caches: Prune unreferenced pnpm packages, stale npx (>30d), and unused mise versions
+  2. Python Caches: Prune dangling uv entries & purge pip cache
+  3. Security/Build Caches: Purge Trivy DB cache & Go build cache
+  4. Homebrew: Remove old formula bottles & clear brew download cache
+  5. Ingestion & Model Caches: Retained; never age-pruned (ingest-sources, huggingface)
+  6. Diagnostic Logs: Remove stale trace dumps (>14d) & rotated archives (>30d)
+  7. Agent Runtimes: Purge obsolete codex-runtimes cache
+  8. Package Caches: Prune unreferenced pnpm packages, stale npx (>30d), and unused mise versions
 `)
 }
 
@@ -170,7 +210,36 @@ func scanHome(home string, now time.Time, stderr io.Writer) scanResult {
 		}
 	}
 
+	res.hfCacheBytes = dirBytes(filepath.Join(home, ".cache", "huggingface"))
+
 	res.uvCacheBytes = dirBytes(filepath.Join(home, ".cache", "uv"))
+	for _, candidate := range []string{
+		filepath.Join(home, ".cache", "pip"),
+		filepath.Join(home, "Library", "Caches", "pip"),
+	} {
+		if sz := dirBytes(candidate); sz > 0 {
+			res.pipCacheDirs = append(res.pipCacheDirs, candidate)
+			res.pipCacheBytes += sz
+		}
+	}
+	for _, candidate := range []string{
+		filepath.Join(home, ".cache", "trivy"),
+		filepath.Join(home, "Library", "Caches", "trivy"),
+	} {
+		if sz := dirBytes(candidate); sz > 0 {
+			res.trivyCacheDirs = append(res.trivyCacheDirs, candidate)
+			res.trivyCacheBytes += sz
+		}
+	}
+	if _, err := exec.LookPath("go"); err == nil {
+		if out, err := exec.Command("go", "env", "GOCACHE").Output(); err == nil {
+			gcache := strings.TrimSpace(string(out))
+			if gcache != "" {
+				res.goCacheDir = gcache
+				res.goCacheBytes = dirBytes(gcache)
+			}
+		}
+	}
 	res.codexCacheBytes = dirBytes(filepath.Join(home, ".cache", "codex-runtimes"))
 
 	npxDir := filepath.Join(home, ".npm", "_npx")
@@ -219,18 +288,18 @@ func scanHome(home string, now time.Time, stderr io.Writer) scanResult {
 		}
 	}
 
-	res.totalReclaimable = res.staleDiagBytes + res.codexCacheBytes + res.staleNpxBytes + res.staleScratchBytes + res.brewCacheBytes
+	res.totalReclaimable = res.staleDiagBytes + res.pipCacheBytes + res.trivyCacheBytes + res.goCacheBytes + res.codexCacheBytes + res.staleNpxBytes + res.staleScratchBytes + res.brewCacheBytes
 	return res
 }
 
-func executeSweeps(home string, res scanResult, stdout, stderr io.Writer) {
+func executeSweeps(home string, res scanResult, purgeCaches bool, stdout, stderr io.Writer) {
 	fmt.Fprintln(stdout, "zdots-hygiene: executing storage hygiene sweeps...")
 
 	fmt.Fprintf(stdout, "  [hygiene] preserving durable ingest sources; no age-based deletion (%s)\n",
 		fmtBytes(res.ingestBytes))
 
 	if len(res.staleDiagFiles) > 0 {
-		fmt.Fprintf(stdout, "  [hygiene] purging %d stale diagnostic dumps and rotated log archives (>30d)...\n", len(res.staleDiagFiles))
+		fmt.Fprintf(stdout, "  [hygiene] purging %d stale diagnostic dumps (>14d) and rotated log archives (>30d)...\n", len(res.staleDiagFiles))
 		for _, f := range res.staleDiagFiles {
 			_ = os.Remove(f)
 		}
@@ -241,12 +310,56 @@ func executeSweeps(home string, res scanResult, stdout, stderr io.Writer) {
 
 	if _, err := exec.LookPath("docker-reclaim"); err == nil {
 		fmt.Fprintln(stdout, "  [hygiene] running docker-reclaim -f...")
-		_ = exec.Command("docker-reclaim", "-f").Run()
+		if err := exec.Command("docker-reclaim", "-f").Run(); err != nil {
+			fmt.Fprintf(stderr, "  [hygiene:warn] docker-reclaim -f failed: %v\n", err)
+		}
 	}
 
 	if _, err := exec.LookPath("uv"); err == nil {
-		fmt.Fprintln(stdout, "  [hygiene] pruning dangling uv cache entries...")
-		_ = exec.Command("uv", "cache", "prune").Run()
+		if purgeCaches {
+			fmt.Fprintf(stdout, "  [hygiene] cleaning entire uv cache (%s)...\n", fmtBytes(res.uvCacheBytes))
+			if err := exec.Command("uv", "cache", "clean").Run(); err != nil {
+				fmt.Fprintf(stderr, "  [hygiene:warn] uv cache clean failed: %v\n", err)
+			}
+		} else {
+			fmt.Fprintln(stdout, "  [hygiene] pruning dangling uv cache entries...")
+			if err := exec.Command("uv", "cache", "prune").Run(); err != nil {
+				fmt.Fprintf(stderr, "  [hygiene:warn] uv cache prune failed: %v\n", err)
+			}
+		}
+	}
+
+	if purgeCaches && res.hfCacheBytes > 0 {
+		hfDir := filepath.Join(home, ".cache", "huggingface")
+		fmt.Fprintf(stdout, "  [hygiene] purging HuggingFace Hub cache (%s)...\n", fmtBytes(res.hfCacheBytes))
+		if err := os.RemoveAll(hfDir); err != nil {
+			fmt.Fprintf(stderr, "  [hygiene:warn] failed to remove HuggingFace cache %s: %v\n", hfDir, err)
+		}
+	}
+
+	if len(res.pipCacheDirs) > 0 {
+		fmt.Fprintf(stdout, "  [hygiene] purging pip cache (%s)...\n", fmtBytes(res.pipCacheBytes))
+		for _, d := range res.pipCacheDirs {
+			if err := os.RemoveAll(d); err != nil {
+				fmt.Fprintf(stderr, "  [hygiene:warn] failed to remove pip cache %s: %v\n", d, err)
+			}
+		}
+	}
+
+	if len(res.trivyCacheDirs) > 0 {
+		fmt.Fprintf(stdout, "  [hygiene] purging trivy cache (%s)...\n", fmtBytes(res.trivyCacheBytes))
+		for _, d := range res.trivyCacheDirs {
+			if err := os.RemoveAll(d); err != nil {
+				fmt.Fprintf(stderr, "  [hygiene:warn] failed to remove trivy cache %s: %v\n", d, err)
+			}
+		}
+	}
+
+	if res.goCacheDir != "" && res.goCacheBytes > 0 {
+		fmt.Fprintf(stdout, "  [hygiene] cleaning Go build cache (%s)...\n", fmtBytes(res.goCacheBytes))
+		if err := exec.Command("go", "clean", "-cache").Run(); err != nil {
+			fmt.Fprintf(stderr, "  [hygiene:warn] go clean -cache failed: %v\n", err)
+		}
 	}
 
 	codexDir := filepath.Join(home, ".cache", "codex-runtimes")
@@ -257,7 +370,9 @@ func executeSweeps(home string, res scanResult, stdout, stderr io.Writer) {
 
 	if _, err := exec.LookPath("brew"); err == nil {
 		fmt.Fprintln(stdout, "  [hygiene] running brew cleanup...")
-		_ = exec.Command("brew", "cleanup", "--prune=all").Run()
+		if err := exec.Command("brew", "cleanup", "--prune=all").Run(); err != nil {
+			fmt.Fprintf(stderr, "  [hygiene:warn] brew cleanup failed: %v\n", err)
+		}
 		if res.brewCacheDir != "" {
 			_ = os.RemoveAll(res.brewCacheDir)
 		}
