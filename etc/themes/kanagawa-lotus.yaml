@@ -141,6 +141,7 @@ outputs:
   - {type: builtin, emit: css_tokens, out: "tokens.css"}
   - {type: builtin, emit: mermaid, out: "mermaid-theme.json"}
   - {type: builtin, emit: shell_colors, out: "shell-colors.zsh"}
+  - {type: builtin, emit: chrome_theme, out: "chrome-theme/manifest.json"}
   - {type: template, tmpl: "tmTheme.tmpl", out: "Kanagawa-Lotus.tmTheme"}
   - {type: template, tmpl: "syntax-highlighting.zsh.tmpl", out: "syntax-highlighting.zsh"}
   - {type: template, tmpl: "vivid-theme.yml.tmpl", out: "vivid-theme.yml"}

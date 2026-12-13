@@ -32,3 +32,26 @@ setup() {
   run ruby -ryaml -e 'w, l = %w[kanagawa-wave kanagawa-lotus].map { YAML.safe_load_file("#{ARGV[0]}/etc/themes/#{it}.yaml")["palette"].keys }; missing = w - l; abort(missing.join(" ")) unless missing.empty?' "$REPO_ROOT"
   [ "$status" -eq 0 ]
 }
+
+@test "theme-gen: --sync installs Alfred themes and repairs drifted iTerm2 Dynamic Profile" {
+  local tmp alfred_dir dp_dir dp_file
+  tmp="$(mktemp -d)"
+  alfred_dir="$tmp/Alfred.alfredpreferences"
+  dp_dir="$tmp/DynamicProfiles"
+  dp_file="$dp_dir/zdots-kanagawa.json"
+  mkdir -p "$alfred_dir/preferences/local/testhash" "$dp_dir"
+  printf '{"Profiles":[{"Name":"zdots (Kanagawa)","Guid":"8303DA53-8C0D-446A-B08C-79C326B7FAAB","Use Separate Colors for Light and Dark Mode":false}]}\n' > "$dp_file"
+  printf '{"Profiles":[]}\n' > "$dp_dir/kanagawa-wave.json"
+
+  ZDOTS_ALFRED_PREFS_DIR="$alfred_dir" ZDOTS_ITERM_DP_PATH="$dp_file" ZDOTS_CHROME_EXT_DIRS="$tmp/chrome" \
+    run ruby "$REPO_ROOT/libexec/zdots-theme-gen" --sync
+  [ "$status" -eq 0 ]
+  [ -f "$alfred_dir/themes/theme.fileimport.2D075001-4B61-4E61-8001-000000000001/theme.json" ]
+  [ -f "$alfred_dir/themes/theme.fileimport.2D075001-4B61-4E61-8001-000000000002/theme.json" ]
+  [ -f "$alfred_dir/preferences/local/testhash/appearance/prefs.plist" ]
+  [ ! -e "$dp_dir/kanagawa-wave.json" ]
+  run ruby -rjson -e 'p = JSON.parse(File.read(ARGV[0]))["Profiles"][0]; abort unless p["Use Separate Colors for Light and Dark Mode"] == true && p["Background Color (Dark)"] && p["Background Color (Light)"]' "$dp_file"
+  [ "$status" -eq 0 ]
+
+  rm -rf "$tmp"
+}
