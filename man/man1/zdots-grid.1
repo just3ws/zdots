@@ -1,0 +1,39 @@
+.TH ZDOTS-GRID 1 "2026-12-14" "zdots" "zdots manual"
+.SH NAME
+zdots-grid \- Ride the live 4D Panoramic View Grid and inspect telemetry
+.SH SYNOPSIS
+.B zdots grid
+.RI [ status | ride | tron | open | docs | record ]
+.RI [ options ]
+.SH DESCRIPTION
+.B zdots-grid
+connects the
+.B zdots
+root control plane directly to the live 4D Panoramic Orbit and Journey
+Sequencer in
+.BR media-pipeline .
+It inspects live epistemic node health (\fBok\fR, \fBno_data\fR,
+\fBdegraded\fR, \fBerror\fR), gate pass-through rates, and checkpoint latency
+from the terminal without starting background workers, launches the browser in
+Tron Grid Flythrough mode, and records 1080p flythrough videos from live
+system telemetry.
+.SH OPTIONS
+.nf
+Commands:
+  status [--window 24h|7d|30d|all] [--json]  Print live 4D summary (default)
+  ride | tron                                Launch /panoramic/orbit?mode=tron
+  open                                       Launch /panoramic/orbit
+  docs                                       Launch /_docs audit portal
+  record [--out <mp4>] [--poster <png>]      Record 1080p Tron flythrough MP4
+  -h, --help                                 Show usage help
+.fi
+.SH ENVIRONMENT
+.TP
+.B ZDOTS_GRID_BASE_URL
+Override the Panoramic Grid base URL
+(default: \fBhttps://media-pipeline.localhost\fR).
+.TP
+.B ZDOTS_MEDIA_PIPELINE_DIR
+Override the local \fBmedia-pipeline\fR repository path.
+.SH SEE ALSO
+zdots(1), zdots-help(1), zdots-diagrams(1), zdots-doctor(1)

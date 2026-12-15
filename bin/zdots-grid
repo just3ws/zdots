@@ -1,0 +1,198 @@
+#!/usr/bin/env zsh
+# bin/zdots-grid - Panoramic View 4D Grid CLI & Tron Flythrough launcher.
+# Read-only telemetry inspector and browser launcher for the local 4D Panoramic Orbit.
+
+set -euo pipefail
+
+GRID_BASE_URL="${ZDOTS_GRID_BASE_URL:-https://media-pipeline.localhost}"
+MEDIA_PIPELINE_DIR="${ZDOTS_MEDIA_PIPELINE_DIR:-$HOME/github.com/just3ws/media-pipeline}"
+
+usage() {
+  cat <<'EOF'
+Usage: zdots grid <command> [options]
+
+Ride the live 4D Panoramic View Grid from the zdots control plane.
+
+Commands:
+  status [--window 24h|7d|30d|all] [--json]   Print live epistemic node health, gate pass-throughs, and latency (default)
+  ride | tron                                  Launch the 4D Panoramic Orbit in Tron Grid Flythrough mode
+  open                                         Launch the interactive 4D Panoramic Orbit viewer
+  docs                                         Launch the /_docs Panoramic System Audit & Z3/NIST portal
+  record [--out <mp4>] [--poster <png>]        Record a 1080p Tron Grid flythrough video from live telemetry
+  -h, --help                                   Show this help
+
+Environment:
+  ZDOTS_GRID_BASE_URL       Base URL (default: https://media-pipeline.localhost)
+  ZDOTS_MEDIA_PIPELINE_DIR  Local media-pipeline checkout (default: ~/github.com/just3ws/media-pipeline)
+
+Examples:
+  zdots grid                  # live 4D epistemic & gate telemetry summary
+  zdots grid status --window 24h
+  zdots grid ride             # Tron riding the grid in browser
+  zdots grid record --out /tmp/grid-flythrough.mp4
+EOF
+}
+
+open_url() {
+  local target_url="$1"
+  if [[ -n "${ZDOTS_GRID_OPEN_CMD:-}" ]]; then
+    "$ZDOTS_GRID_OPEN_CMD" "$target_url"
+  elif command -v open >/dev/null 2>&1; then
+    open "$target_url"
+  else
+    printf '%s\n' "$target_url"
+  fi
+}
+
+cmd_status() {
+  local window="all"
+  local as_json=0
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --window)
+        [[ $# -ge 2 ]] || { printf 'zdots-grid: --window requires a value (24h|7d|30d|all)\n' >&2; exit 2; }
+        window="$2"
+        shift 2
+        ;;
+      --json)
+        as_json=1
+        shift
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      *)
+        printf 'zdots-grid: unknown status option: %s\n' "$1" >&2
+        exit 2
+        ;;
+    esac
+  done
+
+  case "$window" in
+    24h|7d|30d|all) ;;
+    *)
+      printf 'zdots-grid: invalid window "%s" (expected 24h, 7d, 30d, or all)\n' "$window" >&2
+      exit 2
+      ;;
+  esac
+
+  local endpoint="${GRID_BASE_URL%/}/panoramic/graph.json?window=${window}"
+  local payload=""
+  if ! payload="$(curl -skSf --max-time 15 "$endpoint" 2>/dev/null)"; then
+    printf 'zdots-grid: 4D Panoramic Grid unreachable at %s (is media-pipeline running on this machine?)\n' "$endpoint" >&2
+    exit 1
+  fi
+
+  if (( as_json )); then
+    printf '%s\n' "$payload"
+    return 0
+  fi
+
+  GRID_PAYLOAD="$payload" python3 - <<'PYEOF'
+import json, os
+
+data = json.loads(os.environ["GRID_PAYLOAD"])
+nodes = data.get("nodes", [])
+edges = data.get("edges", [])
+journeys = data.get("journeys", [])
+summary = data.get("summary", {})
+
+def fmt_ms(v):
+    if v is None:
+        return "n/a"
+    v = float(v)
+    if v >= 86400000:
+        return f"{v/86400000:.1f}d"
+    if v >= 3600000:
+        return f"{v/3600000:.1f}h"
+    if v >= 60000:
+        return f"{v/60000:.1f}m"
+    if v >= 1000:
+        return f"{v/1000:.1f}s"
+    return f"{int(round(v))}ms"
+
+counts = {"ok": 0, "no_data": 0, "degraded": 0, "error": 0}
+err_nodes = []
+gates = []
+for n in nodes:
+    st = n.get("health", "no_data")
+    counts[st] = counts.get(st, 0) + 1
+    if (n.get("error_count") or 0) > 0:
+        err_nodes.append((n.get("error_count", 0), n.get("short_label") or n.get("name") or n.get("id", "?")))
+    if n.get("kind") == "gateway":
+        gp = n.get("pass_through_pct")
+        gp_s = f"{gp:.1f}%" if gp is not None else "NO DATA"
+        gates.append((n.get("id", "?"), gp_s, n.get("samples", 0)))
+
+err_nodes.sort(reverse=True)
+
+win = summary.get("window", "all")
+mp_runs = summary.get("mp_runs", 0)
+p50 = fmt_ms(summary.get("mp_p50_ms"))
+p95 = fmt_ms(summary.get("mp_p95_ms"))
+zt_err = summary.get("ztranscribe_error")
+zt_runs = summary.get("ztranscribe_runs", "n/a")
+zt_stat = summary.get("ztranscribe_status", "unknown")
+
+print("PANORAMIC 4D GRID // TRON CONTROL PLANE")
+print(f"  Window:      {win}")
+print(f"  Topology:    {len(nodes)} nodes | {len(edges)} edges | {len(journeys)} journeys")
+print(f"  v3 Runs:     {mp_runs} runs | p50 {p50} | p95 {p95}")
+if zt_err:
+    print(f"  ztranscribe: ERROR ({zt_err})")
+else:
+    print(f"  ztranscribe: {zt_runs} runs ({zt_stat})")
+print(f"  Epistemic:   ok={counts['ok']}  no_data={counts['no_data']}  degraded={counts['degraded']}  error={counts['error']}")
+
+if gates:
+    print("  Gates:")
+    for gid, rate, samples in gates:
+        print(f"    - {gid:<24} pass={rate:<8} (n={samples})")
+
+if err_nodes:
+    print("  Top Error Tells:")
+    for cnt, label in err_nodes[:5]:
+        print(f"    - {label}: {cnt} errors")
+PYEOF
+}
+
+cmd_record() {
+  local recorder="$MEDIA_PIPELINE_DIR/script/record_panoramic_flythrough.mjs"
+  if [[ ! -f "$recorder" ]]; then
+    printf 'zdots-grid: recorder script not found at %s\n' "$recorder" >&2
+    exit 1
+  fi
+  exec node "$recorder" "$@"
+}
+
+subcmd="${1:-status}"
+(( $# > 0 )) && shift
+
+case "$subcmd" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  status)
+    cmd_status "$@"
+    ;;
+  ride|tron)
+    open_url "${GRID_BASE_URL%/}/panoramic/orbit?mode=tron"
+    ;;
+  open)
+    open_url "${GRID_BASE_URL%/}/panoramic/orbit"
+    ;;
+  docs)
+    open_url "${GRID_BASE_URL%/}/_docs"
+    ;;
+  record)
+    cmd_record "$@"
+    ;;
+  *)
+    printf 'zdots-grid: unknown command "%s"\n' "$subcmd" >&2
+    printf 'run: zdots grid --help\n' >&2
+    exit 2
+    ;;
+esac

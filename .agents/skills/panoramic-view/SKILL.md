@@ -32,7 +32,8 @@ Panoramic evidence to read.
 - `mp panoramic compare <baseline-run-uuid> <candidate-run-uuid>` compares aligned checkpoint IDs.
 - `mp panoramic calibrate <workflow-id> [--flow <flow-id>] [--class operational|control] [--since ISO8601]` reports sample counts, distributions, and route reasons. Operational is the default cohort.
 - `mp panoramic evaluate-slos` stores the configured policy-window evaluation. The default policy file has no objectives and raises no Alerts.
-- `/panoramic` and `/panoramic/compare` render the same run and comparison services.
+- `/panoramic`, `/panoramic/compare`, and `/panoramic/orbit` (4D Orbit & Journey Sequencer, `?mode=tron` for Tron Grid Flythrough) render the same run, comparison, and calibration services.
+- `zdots grid` (`status`, `ride`/`tron`, `open`, `docs`, `record`) provides the read-only `zdots` control-plane CLI for epistemic node health, gate pass-throughs, Tron flythrough launch, and 1080p capture without starting background workers.
 
 These inspection commands do not enqueue or start work. Do not invoke a worker
 status command unless its implementation is confirmed read-only. In this
