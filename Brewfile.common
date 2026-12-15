@@ -51,6 +51,7 @@ brew "curl" # Get a file from an HTTP, HTTPS or FTP server
 brew "d2" # Modern diagram scripting language (build-time ELK SVGs across platform)
 brew "dasel" # JSON, YAML, TOML, XML, and CSV query and modification tool
 brew "dashing" # Generate Dash documentation from HTML files
+brew "delve" # Go debugger (vdots debugs Go through nvim-dap-go)
 brew "difftastic"   # structural (AST-aware) diffs — easier for agents/humans to read
 brew "direnv" # Load/unload environment variables based on $PWD
 brew "docker" # Pack, ship and run any application as a lightweight container
@@ -84,6 +85,7 @@ brew "glow" # Render markdown on the CLI
 brew "gnupg" # GNU Privacy Guard (OpenPGP)
 brew "go" # Open source programming language to build simple/reliable/efficient software
 brew "goimports" # Go formatter that also adds and removes imports (vdots formats Go with it)
+brew "golangci-lint" # Go linters runner (vdots lints Go with it)
 brew "graphicsmagick" # Image processing tools collection
 brew "graphviz" # Graph visualization software from AT&T and Bell Labs
 brew "grep" # GNU grep, egrep and fgrep
