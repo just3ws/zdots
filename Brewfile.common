@@ -83,6 +83,7 @@ brew "gitlint" # Linting for your git commit messages
 brew "glow" # Render markdown on the CLI
 brew "gnupg" # GNU Privacy Guard (OpenPGP)
 brew "go" # Open source programming language to build simple/reliable/efficient software
+brew "goimports" # Go formatter that also adds and removes imports (vdots formats Go with it)
 brew "graphicsmagick" # Image processing tools collection
 brew "graphviz" # Graph visualization software from AT&T and Bell Labs
 brew "grep" # GNU grep, egrep and fgrep
@@ -137,6 +138,7 @@ brew "postgresql@#{_pg_version}", restart_service: :changed unless zdots_flag("Z
 brew "powerlevel10k" # Theme for zsh
 brew "pre-commit" # Framework for managing multi-language pre-commit hooks
 brew "prettier" # Code formatter for JavaScript, CSS, JSON, GraphQL, Markdown, YAML
+brew "prettierd" # Prettier as a daemon, for fast format-on-save (vdots tries it before prettier)
 brew "poppler"      # yazi: PDF previews (pdftoppm)
 brew "pv" # Monitor data's progress through a pipe
 brew "ranger" # File browser
