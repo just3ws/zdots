@@ -213,6 +213,7 @@ brew "opencode"   # terminal coding agent; drive via zopencode
 # ── Casks ──
 cask "alfred" # Application launcher and productivity software
 cask "bruno" # Git-friendly API client: collections are plain files kept in the repo
+cask "camunda-modeler" # BPMN 2.0 and DMN modeler: opens and edits process diagrams
 # cask "cmux"
 cask "daisydisk" # Disk space visualiser
 # cask "dash"
