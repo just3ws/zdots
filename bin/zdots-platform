@@ -6,8 +6,9 @@
 # adots especially (GIT_DIR ~/.homegit, work-tree $HOME) — and this command
 # bakes them in.
 #
-# The work→upstream loop: local commits on `work`, upstream main merges INTO
-# work (see /platform-integrate), the operator pushes.
+# The loop: each repo lives on main and takes upstream by fast-forward; a change
+# goes on a branch, is pushed by its explicit refspec, and lands through a PR.
+# main is never pushed from here.
 
 set -euo pipefail
 
@@ -18,12 +19,14 @@ Usage: zdots-platform <verb> [args]
 Verbs:
   status          branch · ahead/behind origin/main · dirty count, per repo
   fetch           git fetch origin on all platform repos
-  verify          compare local work tip vs remote origin/work, per repo
-  push            print the push commands for repos with unpushed work
-  push --run      execute the pushes (explicit external Git operation)
+  verify          compare local main with origin/main, per repo
+  push            print the push command for each repo on a branch with
+                  commits its remote lacks (never main)
+  push --run      run those pushes (explicit external Git operation)
   exec <git args> run a git command across all platform repos (e.g. exec log -1)
   integrate       mechanical phases of /platform-integrate: record tips,
-                  fetch, lineage-continuity gate, fast-forward-only merge.
+                  fetch, lineage-continuity gate, fast-forward main only
+                  (checked out or not; a branch is left as it is).
                   Diverged history or a rewrite is reported, never merged.
   idscan          backlog ID collision scan (both machines allocate Z-nnn)
   -h, --help      this help
@@ -70,40 +73,54 @@ cmd_fetch() {
 cmd_verify() {
   local ok=0
   for r in "${_repos[@]}"; do
-    local remote local_tip
-    remote=$(_git "$r" ls-remote --heads origin work 2>/dev/null | cut -c1-12)
-    local_tip=$(_git "$r" rev-parse --short=12 work 2>/dev/null || echo '-')
-    if [[ -n "$remote" && "$remote" == "$local_tip" ]]; then
-      printf '%s: MATCH %s\n' "$r" "$local_tip"
-    elif [[ -z "$remote" ]]; then
-      printf '%s: origin/work ABSENT (local %s)\n' "$r" "$local_tip"; ok=1
+    local ahead behind
+    ahead=$(_git "$r" rev-list --count origin/main..main 2>/dev/null) || { printf '%s: no main or origin/main\n' "$r"; ok=1; continue; }
+    behind=$(_git "$r" rev-list --count main..origin/main)
+    if [[ "$ahead" == 0 && "$behind" == 0 ]]; then
+      printf '%s: main MATCH origin/main %s\n' "$r" "$(_git "$r" rev-parse --short=12 main)"
     else
-      printf '%s: MISMATCH remote=%s local=%s\n' "$r" "$remote" "$local_tip"; ok=1
+      [[ "$ahead" == 0 ]] || printf '%s: main AHEAD of origin/main by %s\n' "$r" "$ahead"
+      [[ "$behind" == 0 ]] || printf '%s: main BEHIND origin/main by %s\n' "$r" "$behind"
+      ok=1
     fi
   done
   return $ok
 }
 
+# The push for a repo's current branch, by explicit refspec. main is never pushed (my rule).
+_push_line() { # repo branch
+  local ref="refs/heads/$2:refs/heads/$2"
+  case "$1" in
+    adots) echo "git --git-dir=\$HOME/.homegit push origin \"$ref\"" ;;
+    zdots) echo "git -C ~/.config/zsh push origin \"$ref\"" ;;
+    vdots) echo "git -C ~/.config/nvim push origin \"$ref\"" ;;
+  esac
+}
+
 cmd_push() {
-  local run=false
+  local run=false rc=0
   [[ "${1:-}" == "--run" ]] && run=true
   for r in "${_repos[@]}"; do
-    local ahead pushed
-    ahead=$(_git "$r" rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
-    pushed=$(_git "$r" ls-remote --heads origin work 2>/dev/null | cut -c1-12)
-    local_tip=$(_git "$r" rev-parse --short=12 work 2>/dev/null || echo '-')
-    [[ "$ahead" == 0 || "$pushed" == "$local_tip" ]] && continue
+    local branch remote local_tip
+    branch=$(_git "$r" branch --show-current 2>/dev/null || true)
+    if [[ -z "$branch" || "$branch" == main || "$branch" == master ]]; then
+      if [[ -n "$branch" ]] && [[ "$(_git "$r" rev-list --count "origin/$branch..HEAD" 2>/dev/null || echo 0)" != 0 ]]; then
+        printf '%s: on %s; main is never pushed from here (put the commits on a branch)\n' "$r" "$branch"
+      fi
+      continue
+    fi
+    remote=$(_git "$r" ls-remote --heads origin "$branch" 2>/dev/null | cut -c1-40)
+    local_tip=$(_git "$r" rev-parse HEAD)
+    [[ "$remote" == "$local_tip" ]] && continue
+    [[ -n "$remote" ]] || [[ "$(_git "$r" rev-list --count origin/main..HEAD 2>/dev/null || echo 1)" != 0 ]] || continue
     if $run; then
-      printf '==> %s\n' "$r"
-      _git "$r" push -u origin work
+      printf '==> %s %s\n' "$r" "$branch"
+      _git "$r" push origin "refs/heads/$branch:refs/heads/$branch" || rc=1
     else
-      case "$r" in
-        adots) echo "env GIT_DIR=\$HOME/.homegit GIT_WORK_TREE=\$HOME git push -u origin work" ;;
-        zdots) echo "git -C ~/.config/zsh push -u origin work" ;;
-        vdots) echo "git -C ~/.config/nvim push -u origin work" ;;
-      esac
+      _push_line "$r" "$branch"
     fi
   done
+  return $rc
 }
 
 cmd_exec() {
@@ -145,19 +162,22 @@ cmd_integrate() {
       rc=1; continue
     fi
     branch=$(_git "$r" branch --show-current 2>/dev/null || true)
-    if [[ "$branch" != work ]]; then
-      printf '%-6s on %s, not work — skipped\n' "$r" "${branch:-detached}"; rc=1; continue
-    fi
-    behind=$(_git "$r" rev-list --count HEAD..origin/main)
+    behind=$(_git "$r" rev-list --count main..origin/main)
     if [[ "$behind" == 0 ]]; then
       printf '%-6s up to date\n' "$r"
-    elif _git "$r" merge --ff-only origin/main >/dev/null 2>&1; then
-      printf '%-6s fast-forwarded %s commit(s) to %s\n' "$r" "$behind" "${new:0:12}"
-      _git "$r" branch -f main origin/main >/dev/null 2>&1 || true
-    else
+    elif ! _git "$r" merge-base --is-ancestor main origin/main; then
       # ponytail: true merges stay manual — conflict policy lives in /platform-integrate
-      printf '%-6s behind %s, not fast-forwardable — manual merge per /platform-integrate\n' "$r" "$behind"
+      printf '%-6s main behind %s, not fast-forwardable — manual merge per /platform-integrate\n' "$r" "$behind"
       rc=1
+    elif [[ "$branch" == main ]]; then
+      if _git "$r" merge --ff-only origin/main >/dev/null 2>&1; then
+        printf '%-6s fast-forwarded %s commit(s) to %s\n' "$r" "$behind" "${new:0:12}"
+      else
+        printf '%-6s fast-forward refused (a local change in the way?) — see git status\n' "$r"; rc=1
+      fi
+    else
+      _git "$r" update-ref refs/heads/main origin/main
+      printf '%-6s main fast-forwarded %s commit(s); %s left as it is\n' "$r" "$behind" "${branch:-detached HEAD}"
     fi
   done
   cmd_idscan || rc=1

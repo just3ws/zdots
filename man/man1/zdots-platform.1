@@ -1,6 +1,6 @@
-.TH ZDOTS-PLATFORM 1 "2026-07-21" "zdots" "zdots manual"
+.TH ZDOTS-PLATFORM 1 "2026-12-16" "zdots" "zdots manual"
 .SH NAME
-zdots-platform \- Platform-wide orchestration across zdots, adots, my, and vdots.
+zdots-platform \- Platform-wide orchestration across zdots, adots, and vdots.
 .SH SYNOPSIS
 See OPTIONS below (generated from \fBzdots-platform --help\fR).
 .SH OPTIONS
@@ -9,14 +9,20 @@ Usage: zdots-platform <verb> [args]
 
 Verbs:
   status          branch · ahead/behind origin/main · dirty count, per repo
-  fetch           git fetch origin on all four repos
-  verify          compare local work tip vs remote origin/work, per repo
-  push            print the push commands for repos with unpushed work
-  push --run      execute the pushes (explicit external Git operation)
-  exec <git args> run a git command across all four repos (e.g. exec log -1)
+  fetch           git fetch origin on all platform repos
+  verify          compare local main with origin/main, per repo
+  push            print the push command for each repo on a branch with
+                  commits its remote lacks (never main)
+  push --run      run those pushes (explicit external Git operation)
+  exec <git args> run a git command across all platform repos (e.g. exec log -1)
+  integrate       mechanical phases of /platform-integrate: record tips,
+                  fetch, lineage-continuity gate, fast-forward main only
+                  (checked out or not; a branch is left as it is).
+                  Diverged history or a rewrite is reported, never merged.
+  idscan          backlog ID collision scan (both machines allocate Z-nnn)
   -h, --help      this help
 
-Repos: zdots(~/.config/zsh)  my(~/my)  vdots(~/.config/nvim)  adots(bare ~/.homegit)
+Repos: zdots(~/.config/zsh)  vdots(~/.config/nvim)  adots(bare ~/.homegit)
 .fi
 .SH SEE ALSO
 agent-guide(1), zdots-doctor(1)
