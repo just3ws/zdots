@@ -1,0 +1,212 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# libexec/zdots-graph-ruby-edges — Reconcile cross-module Ruby constant-receiver
+# singleton calls (e.g. `Zdots::AI.assert_local!`) into graphify's graph.json.
+#
+# graphify resolves `Foo::Bar.baz` via a unique class node check on `Foo::Bar`.
+# When multiple Ruby files reopen `module Foo; module Bar` (namespace splitting),
+# graphify treats the receiver as ambiguous and drops the `calls` edge, even when
+# only one method definition `Foo::Bar.baz` exists in the codebase. Using Ruby's
+# stdlib Prism parser, this script resolves unambiguous owner-method pairs and
+# appends missing AST `calls` edges to graphify-out/graph.json idempotently.
+
+require "json"
+require "optparse"
+require "prism"
+
+root_dir = Dir.pwd
+graph_path = "graphify-out/graph.json"
+scan_globs = ["lib/**/*.rb"]
+
+OptionParser.new do |opts|
+  opts.banner = "Usage: zdots-graph-ruby-edges [--root DIR] [--graph PATH] [--glob GLOB]"
+  opts.on("--root DIR", "Repository root directory") { |v| root_dir = v }
+  opts.on("--graph PATH", "Path to graph.json relative to root (or absolute)") { |v| graph_path = v }
+  opts.on("--glob GLOB", "Repeatable glob for Ruby files (default: lib/**/*.rb)") do |v|
+    scan_globs = [] if scan_globs == ["lib/**/*.rb"]
+    scan_globs << v
+  end
+end.parse!
+
+root = Pathname.new(root_dir).expand_path
+gpath = Pathname.new(graph_path)
+gpath = root.join(gpath) unless gpath.absolute?
+abort("zdots-graph-ruby-edges: graph missing: #{gpath}") unless gpath.file?
+
+graph = JSON.parse(gpath.read)
+nodes = graph.fetch("nodes")
+links = graph.fetch("links")
+
+node_by_id = nodes.each_with_object({}) { |n, h| h[n["id"]] = n if n["id"] }
+
+# Index (owner_const_path, clean_method_name) -> Set[method_nid]
+# and (source_file, clean_method_name) -> Set[method_nid] for callers.
+methods_by_owner = Hash.new { |h, k| h[k] = Set.new }
+callers_by_file_method = Hash.new { |h, k| h[k] = Set.new }
+
+links.each do |edge|
+  next unless edge["relation"] == "method"
+
+  owner = node_by_id[edge["source"]]
+  meth = node_by_id[edge["target"]]
+  next unless owner && meth
+
+  owner_label = owner["label"].to_s
+  meth_name = meth["label"].to_s.sub(/\A\./, "").sub(/\(\)\z/, "")
+  next if owner_label.empty? || meth_name.empty?
+
+  methods_by_owner[[owner_label, meth_name]] << meth["id"]
+  sf = meth["source_file"].to_s
+  unless sf.empty?
+    callers_by_file_method[[sf, meth_name]] << meth["id"]
+    callers_by_file_method[[File.basename(sf), meth_name]] << meth["id"]
+  end
+end
+
+# Fallback index for module/file-level method nodes without explicit `method` edges.
+nodes.each do |n|
+  sf = n["source_file"].to_s
+  lbl = n["label"].to_s
+  next unless sf.end_with?(".rb") && lbl.end_with?("()")
+
+  meth_name = lbl.sub(/\A\./, "").sub(/\(\)\z/, "")
+  callers_by_file_method[[sf, meth_name]] << n["id"]
+  callers_by_file_method[[File.basename(sf), meth_name]] << n["id"]
+end
+
+existing_edges = links.each_with_object(Set.new) { |e, s| s << [e["source"], e["target"]] }
+
+def const_node_name(node)
+  case node
+  when Prism::ConstantReadNode
+    node.name.to_s
+  when Prism::ConstantPathNode
+    return nil if node.parent && ![Prism::ConstantReadNode, Prism::ConstantPathNode].include?(node.parent.class)
+
+    prefix = node.parent ? const_node_name(node.parent) : ""
+    return "::#{node.name}" if prefix == ""
+    return nil unless prefix
+
+    "#{prefix}::#{node.name}"
+  end
+end
+
+def resolve_receiver_method(recv_name, callee, lexical_scopes, methods_by_owner)
+  absolute = recv_name.start_with?("::")
+  bare = recv_name.sub(/\A::/, "")
+  candidates = []
+
+  if absolute
+    candidates << bare
+  else
+    lexical_scopes.length.downto(0) do |i|
+      prefix = lexical_scopes.first(i).join("::")
+      candidates << (prefix.empty? ? bare : "#{prefix}::#{bare}")
+    end
+  end
+
+  candidates.uniq.each do |owner|
+    hits = methods_by_owner[[owner, callee]]
+    return hits.first if hits.size == 1
+    return nil if hits.size > 1
+  end
+  nil
+end
+
+class CallExtractor < Prism::Visitor
+  attr_reader :calls
+
+  def initialize(rel_path)
+    super()
+    @rel_path = rel_path
+    @scopes = []
+    @defs = []
+    @calls = []
+  end
+
+  def visit_module_node(node)
+    name = const_node_name(node.constant_path)
+    depth = name ? name.sub(/\A::/, "").split("::").each { |s| @scopes << s }.size : 0
+    super
+  ensure
+    depth&.times { @scopes.pop }
+  end
+
+  def visit_class_node(node)
+    name = const_node_name(node.constant_path)
+    depth = name ? name.sub(/\A::/, "").split("::").each { |s| @scopes << s }.size : 0
+    super
+  ensure
+    depth&.times { @scopes.pop }
+  end
+
+  def visit_def_node(node)
+    @defs.push(node.name.to_s)
+    super
+  ensure
+    @defs.pop
+  end
+
+  def visit_call_node(node)
+    if node.receiver && !@defs.empty?
+      recv = const_node_name(node.receiver)
+      if recv && !recv.empty?
+        @calls << {
+          caller_method: @defs.last,
+          scopes: @scopes.dup,
+          receiver: recv,
+          callee: node.name.to_s,
+          line: node.location.start_line,
+          source_file: @rel_path
+        }
+      end
+    end
+    super
+  end
+end
+
+added = 0
+ruby_files = scan_globs.flat_map { |g| Dir.glob(root.join(g).to_s) }.uniq.sort
+ruby_files.each do |abs|
+  rel = Pathname.new(abs).relative_path_from(root).to_s
+  parsed = Prism.parse_file(abs)
+  visitor = CallExtractor.new(rel)
+  visitor.visit(parsed.value)
+
+  visitor.calls.each do |c|
+    caller_candidates = callers_by_file_method[[c[:source_file], c[:caller_method]]]
+    if caller_candidates.empty?
+      caller_candidates = callers_by_file_method[[File.basename(c[:source_file]), c[:caller_method]]]
+    end
+    next unless caller_candidates.size == 1
+
+    caller_nid = caller_candidates.first
+    target_nid = resolve_receiver_method(c[:receiver], c[:callee], c[:scopes], methods_by_owner)
+    next unless target_nid && caller_nid != target_nid
+    next if existing_edges.include?([caller_nid, target_nid])
+
+    existing_edges << [caller_nid, target_nid]
+    links << {
+      "source" => caller_nid,
+      "target" => target_nid,
+      "relation" => "calls",
+      "_origin" => "ast_prism",
+      "confidence" => "EXTRACTED",
+      "confidence_score" => 1.0,
+      "context" => "call",
+      "source_file" => c[:source_file],
+      "source_location" => "L#{c[:line]}",
+      "weight" => 1.0
+    }
+    added += 1
+  end
+end
+
+if added.positive?
+  tmp = "#{gpath}.tmp.#{Process.pid}"
+  File.write(tmp, JSON.generate(graph))
+  File.rename(tmp, gpath)
+end
+
+puts "zdots-graph-ruby-edges: added=#{added}"

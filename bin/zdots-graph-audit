@@ -60,6 +60,9 @@ if [[ "$NO_BUILD" -eq 0 ]]; then
   fi
 fi
 [[ -f "$GRAPH" ]] || { printf 'zdots-graph-audit: no graph at %s — run: graphify update .\n' "$GRAPH" >&2; exit 1; }
+if [[ "$NO_BUILD" -eq 0 && -x "${ZDOTDIR}/libexec/zdots-graph-ruby-edges" ]]; then
+  "${ZDOTDIR}/libexec/zdots-graph-ruby-edges" --root "$ZDOTDIR" --graph "$GRAPH" >/dev/null
+fi
 
 # ── Graph helpers (graphify always exits 0; parse stdout) ────────────────────
 _node_exists() { grep -q '^Node:' < <(graphify explain "$1" 2>/dev/null); }

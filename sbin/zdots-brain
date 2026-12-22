@@ -35,6 +35,7 @@ $stdout.sync = true
 
 require_relative "../lib/zdots"
 require_relative "../lib/zdots/contracts/ingest_media_payload"
+require_relative "../lib/zdots/panoramic_events"
 require_relative "../lib/zdots/models/job"
 require_relative "../lib/zdots/models/media_source"
 require_relative "../lib/zdots/models/pipeline_run"
@@ -603,9 +604,20 @@ module Zdots
         updates[:primer_text] = primer_text if existing.primer_text.to_s.strip.empty? && !primer_text.empty?
         existing.update(updates) unless updates.empty?
         record_panoramic_correlation(existing.id, meta)
+        Zdots::PanoramicEvents.emit_for_stage(
+          media_source_id: existing.id,
+          stage: "queued",
+          outcome: "deduped",
+          panoramic_context: contract.panoramic_meta,
+          profile: profile
+        )
         puts "zdots-ingest-media: [skip] already ingested (#{existing.id}); use --force to reprocess."
         return
       end
+
+      enqueued_job_id = nil
+      enqueued_media_source_id = nil
+      enqueued_panoramic_meta = nil
 
       Zdots.db.transaction do
         if existing
@@ -679,8 +691,22 @@ module Zdots
         ds = ds.insert_conflict(target: :fingerprint, update: RESET_JOB.merge(payload: pg_payload, trace_id: trace_id)) if force
         ds = ds.insert_conflict(target: :fingerprint) unless force
         job_id = ds.insert(type: "ingest_media", payload: pg_payload, priority: 10, fingerprint: fingerprint, trace_id: trace_id)
+        enqueued_job_id = job_id
+        enqueued_media_source_id = media_source_id
+        enqueued_panoramic_meta = panoramic_meta
         puts "zdots-ingest-media: job #{job_id ? "enqueued (#{job_id})" : 'already queued (idempotent)'}."
       end
+
+      Zdots::PanoramicEvents.emit_for_stage(
+        media_source_id: enqueued_media_source_id,
+        stage: "queued",
+        outcome: enqueued_job_id ? "enqueued" : "deduped",
+        panoramic_context: enqueued_panoramic_meta,
+        job_id: enqueued_job_id,
+        trace_id: enqueued_panoramic_meta&.fetch("trace_id", nil),
+        span_id: enqueued_panoramic_meta&.fetch("parent_span_id", nil),
+        profile: profile
+      )
     rescue JSON::ParserError
       puts "zdots-ingest-media: [!!] invalid metadata JSON on stdin"
       exit 1

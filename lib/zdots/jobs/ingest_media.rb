@@ -6,6 +6,7 @@ require_relative "../models/pipeline_run"
 require_relative "../models/job"
 require_relative "../ai/phi_scrubber"
 require_relative "../bounded_run"
+require_relative "../panoramic_events"
 require "open3"
 require "digest"
 require "fileutils"
@@ -293,6 +294,7 @@ module Zdots
       def stage(name)
         pr = upsert_run(@mid, name, panoramic_run_id: @panoramic_context&.fetch("panoramic_run_id", nil))
         pr.update(status: "running", started_at: Sequel::CURRENT_TIMESTAMP, error_message: nil)
+        started_mono = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         tracer = OpenTelemetry.tracer_provider.tracer("zdots-ingest")
         span_attrs = {
           "ingest.stage" => name,
@@ -301,6 +303,7 @@ module Zdots
         }.compact
         tracer.in_span("ingest_media.stage.#{name}", attributes: span_attrs) do |span|
           result = yield
+          elapsed_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_mono) * 1000.0
           trace_fields = {}
           if span&.context&.valid?
             trace_fields["trace_id"] = span.context.hex_trace_id
@@ -312,12 +315,34 @@ module Zdots
                     artifact_path: result[:path],
                     content_hash: result[:path] ? Digest::SHA256.hexdigest(File.read(result[:path])) : nil,
                     run_params: Sequel.pg_jsonb((result[:params] || {}).merge(@panoramic_context || {}).merge(trace_fields)))
+          Zdots::PanoramicEvents.emit_for_stage(
+            media_source_id: @mid,
+            stage: name,
+            outcome: "ok",
+            panoramic_context: @panoramic_context,
+            job_id: respond_to?(:job) ? job&.id : nil,
+            duration_ms: elapsed_ms,
+            trace_id: trace_fields["trace_id"],
+            span_id: trace_fields["span_id"],
+            profile: @profile
+          )
           result[:path]
         end
       rescue Sequel::NoExistingObject => e
         warn "pipeline_run was deleted, assuming restart/cancel"
         raise e
       rescue StandardError => e
+        elapsed_ms = started_mono ? (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_mono) * 1000.0 : nil
+        Zdots::PanoramicEvents.emit_for_stage(
+          media_source_id: @mid,
+          stage: name,
+          outcome: "error",
+          panoramic_context: @panoramic_context,
+          job_id: respond_to?(:job) ? job&.id : nil,
+          duration_ms: elapsed_ms,
+          error_class: e.class.name,
+          profile: @profile
+        )
         if defined?(pr) && pr
           begin
             pr.update(status: "failed", error_message: e.message, finished_at: Sequel::CURRENT_TIMESTAMP)
