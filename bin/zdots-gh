@@ -355,7 +355,7 @@ cmd_report() {
   _log "rendering report for ${BOLD}${OWNER}${RST}"
   local args=(--owner "$OWNER" --db "$db" --asset-dir "$ASSET_DIR" --md "$md")
   [[ "$OPT_HTML" -eq 1 ]] && args+=(--html "$html")
-  uv run --quiet --with duckdb python "${ASSET_DIR}/report.py" "${args[@]}" \
+  uv run --quiet --with duckdb --with "panoramic-view @ git+https://github.com/panoramicviewlabs/panoramic-py.git" python "${ASSET_DIR}/report.py" "${args[@]}" \
     || _die "report generation failed"
   _ok "markdown: ${md}"
   # if/fi (not `[[ ]] && _ok`): a false test as the last statement would make the

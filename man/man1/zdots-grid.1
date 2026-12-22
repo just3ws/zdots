@@ -3,7 +3,7 @@
 zdots-grid \- Ride the live 4D Panoramic View Grid and inspect telemetry
 .SH SYNOPSIS
 .B zdots grid
-.RI [ status | ride | tron | open | docs | record ]
+.RI [ status | ride | tron | open | viewer | portable | docs | record ]
 .RI [ options ]
 .SH DESCRIPTION
 .B zdots-grid
@@ -22,7 +22,8 @@ system telemetry.
 Commands:
   status [--window 24h|7d|30d|all] [--json]  Print live 4D summary (default)
   ride | tron                                Launch /panoramic/orbit?mode=tron
-  open                                       Launch /panoramic/orbit
+  open [--portable]                          Launch /panoramic/orbit (or portable viewer)
+  viewer | portable                          Launch @panoramicviewlabs/core/ui portable evidence viewer
   docs                                       Launch /_docs audit portal
   record [--out <mp4>] [--poster <png>]      Record 1080p Tron flythrough MP4
   -h, --help                                 Show usage help
@@ -32,6 +33,10 @@ Commands:
 .B ZDOTS_GRID_BASE_URL
 Override the Panoramic Grid base URL
 (default: \fBhttps://media-pipeline.localhost\fR).
+.TP
+.B ZDOTS_GRID_VIEWER_URL
+Override the portable \fB@panoramicviewlabs/core/ui\fR evidence viewer URL
+(default: \fBhttps://panoramicviewlabs.github.io/viewer/\fR).
 .TP
 .B ZDOTS_MEDIA_PIPELINE_DIR
 Override the local \fBmedia-pipeline\fR repository path.

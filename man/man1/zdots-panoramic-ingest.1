@@ -1,0 +1,36 @@
+.TH ZDOTS-PANORAMIC-INGEST 1 "2026-12-22" "zdots" "zdots manual"
+.SH NAME
+zdots-panoramic-ingest \- Load panoramic.event.v1 JSONL evidence into PostgreSQL
+.SH SYNOPSIS
+.B zdots-panoramic-ingest
+.RI [ --file " path]"
+.RI [ --db " dsn]"
+.RI [ --dry-run ]
+.RI [ --help ]
+.SH DESCRIPTION
+.B zdots-panoramic-ingest
+delegates to
+.B panoramic ingest-pg
+to persist append-only
+.B panoramic.event.v1
+JSONL observations and gate stamps into the
+.B panoramic
+PostgreSQL schema inside the local
+.B my
+knowledge database.
+.SH OPTIONS
+.nf
+  -f, --file <path>   JSONL input file (default: PANORAMIC_SINK or ~/.local/state/zdots/panoramic-events.jsonl)
+  -d, --db <dsn>      PostgreSQL DSN or database name (default: ZDOTS_MIGRATION_URL or postgresql:///my)
+      --dry-run       Print generated SQL instead of executing via psql
+  -h, --help          Show this help
+.fi
+.SH ENVIRONMENT
+.TP
+.B PANORAMIC_SINK
+Default JSONL path when \fB--file\fR is omitted.
+.TP
+.B PANORAMIC_PG_DSN / ZDOTS_MIGRATION_URL
+Default PostgreSQL connection string when \fB--db\fR is omitted.
+.SH SEE ALSO
+zdots-grid(1), zdots-ctx(1), zdots-diagrams(1), zdots-doctor(1)

@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# ---
+# name: zdots-panoramic-ingest
+# domain: telemetry
+# purpose: Load panoramic.event.v1 JSONL evidence into the panoramic PostgreSQL schema via panoramic ingest-pg
+# usage: zdots-panoramic-ingest [--file PATH] [--db DSN] [--dry-run] [--help]
+# ---
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: zdots-panoramic-ingest [options]
+
+Load panoramic.event.v1 JSONL evidence into PostgreSQL (`panoramic` schema)
+via `panoramic ingest-pg`.
+
+Options:
+  -f, --file <path>   JSONL input file (default: PANORAMIC_SINK or ~/.local/state/zdots/panoramic-events.jsonl)
+  -d, --db <dsn>      PostgreSQL DSN or database name (default: ZDOTS_MIGRATION_URL or postgresql:///my)
+      --dry-run       Print generated SQL instead of executing via psql
+  -h, --help          Show this help
+EOF
+}
+
+resolve_panoramic_bin() {
+  if [[ -n "${PANORAMIC_BIN:-}" && -x "${PANORAMIC_BIN}" ]]; then
+    printf '%s\n' "${PANORAMIC_BIN}"
+    return 0
+  fi
+  if command -v panoramic >/dev/null 2>&1; then
+    command -v panoramic
+    return 0
+  fi
+  if [[ -x "${HOME}/.local/bin/panoramic" ]]; then
+    printf '%s\n' "${HOME}/.local/bin/panoramic"
+    return 0
+  fi
+  return 1
+}
+
+default_sink() {
+  if [[ -n "${PANORAMIC_SINK:-}" ]]; then
+    printf '%s\n' "${PANORAMIC_SINK}"
+  else
+    printf '%s/zdots/panoramic-events.jsonl\n' "${XDG_STATE_HOME:-$HOME/.local/state}"
+  fi
+}
+
+main() {
+  local file_arg=""
+  local explicit_file=0
+  local db_dsn="${PANORAMIC_PG_DSN:-${ZDOTS_MIGRATION_URL:-postgresql:///my}}"
+  local dry_run=0
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -h|--help|help)
+        usage
+        return 0
+        ;;
+      -f|--file)
+        [[ $# -ge 2 ]] || { printf 'zdots-panoramic-ingest: missing value for %s\n' "$1" >&2; return 2; }
+        file_arg="$2"
+        explicit_file=1
+        shift 2
+        ;;
+      --file=*)
+        file_arg="${1#*=}"
+        explicit_file=1
+        shift
+        ;;
+      -d|--db)
+        [[ $# -ge 2 ]] || { printf 'zdots-panoramic-ingest: missing value for %s\n' "$1" >&2; return 2; }
+        db_dsn="$2"
+        shift 2
+        ;;
+      --db=*)
+        db_dsn="${1#*=}"
+        shift
+        ;;
+      --dry-run)
+        dry_run=1
+        shift
+        ;;
+      --)
+        shift
+        break
+        ;;
+      -*)
+        printf 'zdots-panoramic-ingest: unknown option: %s\n' "$1" >&2
+        usage >&2
+        return 2
+        ;;
+      *)
+        file_arg="$1"
+        explicit_file=1
+        shift
+        ;;
+    esac
+  done
+
+  if [[ -z "$file_arg" ]]; then
+    file_arg="$(default_sink)"
+  fi
+
+  if [[ ! -f "$file_arg" ]]; then
+    if [[ "$explicit_file" -eq 1 ]]; then
+      printf 'zdots-panoramic-ingest: events file not found: %s\n' "$file_arg" >&2
+      return 1
+    fi
+    printf 'zdots-panoramic-ingest: no events file at %s; nothing to ingest\n' "$file_arg"
+    return 0
+  fi
+
+  local pbin
+  pbin="$(resolve_panoramic_bin)" || {
+    printf 'zdots-panoramic-ingest: panoramic CLI not found on PATH or at ~/.local/bin/panoramic\n' >&2
+    return 1
+  }
+
+  local -a args=(-db "$db_dsn" -file "$file_arg")
+  if [[ "$dry_run" -eq 1 ]]; then
+    args+=(-dry-run)
+  fi
+
+  exec "$pbin" ingest-pg "${args[@]}"
+}
+
+main "$@"

@@ -5,6 +5,7 @@
 set -euo pipefail
 
 GRID_BASE_URL="${ZDOTS_GRID_BASE_URL:-https://media-pipeline.localhost}"
+GRID_VIEWER_URL="${ZDOTS_GRID_VIEWER_URL:-https://panoramicviewlabs.github.io/viewer/}"
 MEDIA_PIPELINE_DIR="${ZDOTS_MEDIA_PIPELINE_DIR:-$HOME/github.com/just3ws/media-pipeline}"
 
 usage() {
@@ -16,13 +17,15 @@ Ride the live 4D Panoramic View Grid from the zdots control plane.
 Commands:
   status [--window 24h|7d|30d|all] [--json]   Print live epistemic node health, gate pass-throughs, and latency (default)
   ride | tron                                  Launch the 4D Panoramic Orbit in Tron Grid Flythrough mode
-  open                                         Launch the interactive 4D Panoramic Orbit viewer
+  open [--portable]                            Launch interactive 4D Orbit (or portable viewer)
+  viewer | portable                            Launch @panoramicviewlabs/core/ui portable evidence viewer
   docs                                         Launch the /_docs Panoramic System Audit & Z3/NIST portal
   record [--out <mp4>] [--poster <png>]        Record a 1080p Tron Grid flythrough video from live telemetry
   -h, --help                                   Show this help
 
 Environment:
   ZDOTS_GRID_BASE_URL       Base URL (default: https://media-pipeline.localhost)
+  ZDOTS_GRID_VIEWER_URL     Portable viewer URL (default: https://panoramicviewlabs.github.io/viewer/)
   ZDOTS_MEDIA_PIPELINE_DIR  Local media-pipeline checkout (default: ~/github.com/just3ws/media-pipeline)
 
 Examples:
@@ -182,7 +185,14 @@ case "$subcmd" in
     open_url "${GRID_BASE_URL%/}/panoramic/orbit?mode=tron"
     ;;
   open)
-    open_url "${GRID_BASE_URL%/}/panoramic/orbit"
+    if [[ "${1:-}" == "--portable" ]]; then
+      open_url "${GRID_VIEWER_URL}"
+    else
+      open_url "${GRID_BASE_URL%/}/panoramic/orbit"
+    fi
+    ;;
+  viewer|portable)
+    open_url "${GRID_VIEWER_URL}"
     ;;
   docs)
     open_url "${GRID_BASE_URL%/}/_docs"

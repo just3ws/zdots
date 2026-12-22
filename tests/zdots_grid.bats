@@ -56,3 +56,16 @@ setup() {
     [ "$status" -eq 0 ]
   fi
 }
+
+
+@test "zdots-grid viewer opens @panoramicviewlabs/core/ui portable viewer URL" {
+  ZDOTS_GRID_OPEN_CMD="echo" run "$GRID_BIN" viewer
+  [ "$status" -eq 0 ]
+  [[ "$output" == "https://panoramicviewlabs.github.io/viewer/" ]]
+}
+
+@test "zdots-grid open --portable respects ZDOTS_GRID_VIEWER_URL" {
+  ZDOTS_GRID_VIEWER_URL="https://example.test/pvl-viewer/" ZDOTS_GRID_OPEN_CMD="echo" run "$GRID_BIN" open --portable
+  [ "$status" -eq 0 ]
+  [[ "$output" == "https://example.test/pvl-viewer/" ]]
+}

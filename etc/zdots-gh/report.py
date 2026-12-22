@@ -12,7 +12,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import uuid
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 import duckdb
 
@@ -100,7 +104,69 @@ def main() -> int:
                     avg_resonance=avg_resonance, leakage_pct=leakage_pct,
                     median_spec=median_spec, median_merge=median_merge,
                     linger=linger, mobility=mobility)
+
+    _emit_panoramic_report_event(
+        owner=args.owner,
+        repos=int(total_repos),
+        prs=int(total_prs),
+        issues=int(total_issues),
+        html=bool(args.html),
+    )
     return 0
+
+
+def _emit_panoramic_report_event(
+    *, owner: str, repos: int, prs: int, issues: int, html: bool
+) -> None:
+    """Emit a panoramic.event.v1 checkpoint via panoramic-py when a sink is configured."""
+    try:
+        from panoramic_view import build_event, from_env, sink_from_env
+    except ImportError:
+        sink_path = (os.environ.get("PANORAMIC_SINK") or os.environ.get("ZDOTS_APP_LOG") or "").strip()
+        if not sink_path:
+            return
+        cohort = (os.environ.get("PANORAMIC_COHORT") or "operational").strip()
+        event: dict[str, Any] = {
+            "schema_version": "panoramic.event.v1",
+            "observation_id": str(uuid.uuid4()),
+            "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "journey_id": (os.environ.get("PANORAMIC_JOURNEY_ID") or "").strip() or f"zdots-gh-{owner}",
+            "run_id": (os.environ.get("PANORAMIC_RUN_ID") or "").strip() or str(uuid.uuid4()),
+            "workflow_id": (os.environ.get("PANORAMIC_WORKFLOW_ID") or "").strip() or "zdots.gh.report",
+            "flow_id": (os.environ.get("PANORAMIC_FLOW_ID") or "").strip() or "zdots.gh.report.v1",
+            "cohort": cohort if cohort in ("operational", "control") else "operational",
+            "checkpoint_id": "report.render",
+            "stage": "render",
+            "component": "zdots-gh",
+            "attempt": 1,
+            "outcome": "ok",
+            "service": {"name": "zdots-gh", "namespace": "platform"},
+            "attrs": {"owner": owner, "repos": repos, "prs": prs, "issues": issues, "html": html},
+        }
+        corr = (os.environ.get("PANORAMIC_CORRELATION_ID") or "").strip()
+        if corr:
+            event["correlation_id"] = corr
+        dest = Path(sink_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(event, separators=(",", ":")) + "\n")
+        return
+
+    carrier = from_env()
+    payload = carrier.apply_to_event({
+        "journey_id": carrier.journey_id or f"zdots-gh-{owner}",
+        "run_id": carrier.run_id or str(uuid.uuid4()),
+        "workflow_id": carrier.workflow_id or "zdots.gh.report",
+        "flow_id": carrier.flow_id or "zdots.gh.report.v1",
+        "cohort": carrier.cohort or "operational",
+        "checkpoint_id": "report.render",
+        "stage": "render",
+        "component": "zdots-gh",
+        "outcome": "ok",
+        "service": {"name": "zdots-gh", "namespace": "platform"},
+        "attrs": {"owner": owner, "repos": repos, "prs": prs, "issues": issues, "html": html},
+    })
+    sink_from_env().emit(build_event(**payload))
 
 
 def _md_table(headers, body_rows, fmt):
