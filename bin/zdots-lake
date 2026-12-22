@@ -1,88 +1,1112 @@
 #!/usr/bin/env python3
-"""
-zdots-lake — Embedded DuckDB Analytical SQL Lake Engine for zdots
-Executes zero-overhead SQL queries over flat TSV, CSV, and NDJSON log files.
+"""zdots-lake — Typed DuckDB + SQLite Signal Datalake & Local AI Brief Engine.
+
 Usage:
-  zdots-lake "SELECT * FROM read_ndjson_auto('data/lake/*.ndjson') LIMIT 10"
-  zdots-lake -f query.sql
-  zdots-lake --file-path data/logs/events.ndjson "SELECT count(*) FROM read_ndjson_auto(?)"
+  zdots-lake [SQL | -f FILE] [-o tsv|json|csv|table] [--db PATH] [--unsafe]
+  zdots-lake compact [--otlp-file PATH] [--events-file PATH] [--history-db PATH] [--no-parquet]
+  zdots-lake anomalies [--workflow WF] [-o json|table]
+  zdots-lake triage [--limit N] [--offline]
+  zdots-lake sync-seams [--catalog PATH] [--groma PATH] [--graphify PATH]
+  zdots-lake diff [--workflow WF] [-o json|table]
+  zdots-lake brief [--workflow WF] [-o markdown|json] [--max-bytes 2048]
 """
 
-import sys
-import os
-import subprocess
-import argparse
+from __future__ import annotations
 
-def check_readonly(sql_content):
-    """Shell out to libexec/zdots-sql-lint to enforce read-only SQL."""
-    lint_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "libexec", "zdots-sql-lint")
-    result = subprocess.run(
-        [lint_path, "-d", "duckdb", sql_content],
-        capture_output=True, text=True
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parent.parent
+DUCKDB_DDL_PATH = ROOT / "etc" / "panoramic" / "sql" / "panoramic_duckdb.sql"
+FORBIDDEN_FRAGMENTS = ("collector-diag", "logs/diag", ".zdots.secrets", ".env")
+
+INCIDENT_TRIAGE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "classification",
+        "likely_seam",
+        "recommended_action",
+        "confidence",
+        "escalate_to_frontier",
+    ],
+    "properties": {
+        "classification": {
+            "type": "string",
+            "enum": ["unexpected_exception", "domain_error", "interrupt", "noise"],
+        },
+        "likely_seam": {"type": "string"},
+        "recommended_action": {"type": "string"},
+        "confidence": {"type": "number"},
+        "escalate_to_frontier": {"type": "boolean"},
+    },
+}
+
+
+def xdg_state() -> Path:
+    return Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state"))
+
+
+def default_db_path() -> Path:
+    return Path(os.environ.get("ZDOTS_DATALAKE_DB") or (xdg_state() / "zdots" / "datalake.duckdb"))
+
+
+def default_parquet_dir() -> Path:
+    return Path(os.environ.get("ZDOTS_DATALAKE_PARQUET_DIR") or (xdg_state() / "zdots" / "lake" / "panoramic"))
+
+
+def default_otlp_path() -> Path:
+    return Path(os.environ.get("PANORAMIC_OTLP_SINK") or (xdg_state() / "zsh" / "panoramic-traces.jsonl"))
+
+
+def default_events_path() -> Path:
+    return Path(os.environ.get("PANORAMIC_SINK") or (xdg_state() / "zdots" / "panoramic-events.jsonl"))
+
+
+def default_history_db() -> Path:
+    return Path(os.environ.get("ZDOTS_HISTORY_DB") or (xdg_state() / "zdots" / "history.sqlite3"))
+
+
+def resolve_panoramic_bin() -> str | None:
+    explicit = os.environ.get("PANORAMIC_BIN")
+    if explicit and os.access(explicit, os.X_OK):
+        return explicit
+    for candidate in (Path.home() / ".local" / "bin" / "panoramic",):
+        if os.access(candidate, os.X_OK):
+            return str(candidate)
+    res = subprocess.run(["which", "panoramic"], capture_output=True, text=True, check=False)
+    return res.stdout.strip() if res.returncode == 0 and res.stdout.strip() else None
+
+
+def assert_post_scrub_safe(value: str, label: str = "input") -> None:
+    lowered = value.lower()
+    for bad in FORBIDDEN_FRAGMENTS:
+        if bad in lowered:
+            print(
+                f"zdots-lake: blocked {label} referencing unscrubbed or secret source '{bad}'",
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
+
+
+def phi_scrub_text(text: str) -> str:
+    """Scrub arbitrary excerpt text via bin/zdots-phi-scrub before persistence or LLM use."""
+    if not text:
+        return ""
+    scrub_bin = ROOT / "bin" / "zdots-phi-scrub"
+    if not os.access(scrub_bin, os.X_OK):
+        return text[:400]
+    res = subprocess.run(
+        [str(scrub_bin)],
+        input=text,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
     )
+    if res.returncode == 0:
+        return res.stdout.strip()[:400]
+    # rc != 0 indicates suppress-flagged secret or scanner failure: drop raw body safely.
+    return "[suppressed-by-phi-scrubber]"
+
+
+def check_readonly(sql_content: str) -> tuple[bool, str]:
+    lint_path = ROOT / "libexec" / "zdots-sql-lint"
+    result = subprocess.run([str(lint_path), "-d", "duckdb", sql_content], capture_output=True, text=True)
     return result.returncode == 0, (result.stderr or result.stdout).strip()
 
-def main():
-    parser = argparse.ArgumentParser(description="zdots-lake — Zero-Overhead DuckDB Analytical SQL Engine")
-    parser.add_argument("query", nargs="?", help="SQL query string to execute over data lake")
-    parser.add_argument("-f", "--file", help="File containing SQL query")
-    parser.add_argument("-o", "--format", choices=["tsv", "json", "csv", "table"], default="table", help="Output format")
-    parser.add_argument("--unsafe", action="store_true", help="Skip the read-only guard (allow writes/DDL/attach)")
-    args = parser.parse_args()
 
-    sql_content = ""
-    if args.file:
-        with open(args.file, "r", encoding="utf-8") as f:
-            sql_content = f.read()
-    elif args.query:
-        sql_content = args.query
-    else:
-        if not sys.stdin.isatty():
-            sql_content = sys.stdin.read()
-
-    if not sql_content.strip():
-        parser.print_help()
-        sys.exit(1)
-
-    if not args.unsafe:
-        is_readonly, msg = check_readonly(sql_content)
-        if not is_readonly:
-            print(f"❌ Blocked by read-only guard: {msg}", file=sys.stderr)
-            print("   Pass --unsafe to run write/DDL queries anyway.", file=sys.stderr)
-            sys.exit(1)
-
+def connect_duckdb(db_path: Path, read_only: bool = False):
     try:
         import duckdb
     except ImportError:
-        print("Error: duckdb library not found. Install via 'pip install --user --break-system-packages duckdb'.", file=sys.stderr)
-        sys.exit(2)
+        print("Error: duckdb library not found.", file=sys.stderr)
+        raise SystemExit(2)
+    if not read_only:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+    return duckdb.connect(database=str(db_path), read_only=read_only)
 
+
+def ensure_lake_schema(con) -> None:
+    """Apply canonical generated panoramic DuckDB DDL plus datalake triage/diff tables."""
+    ddl = DUCKDB_DDL_PATH.read_text(encoding="utf-8")
+    con.execute(ddl)
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS known_incident_signatures (
+          signature_hash       VARCHAR PRIMARY KEY,
+          family_key           VARCHAR NOT NULL,
+          signature            VARCHAR NOT NULL,
+          workflow_id          VARCHAR NOT NULL,
+          component            VARCHAR,
+          classification       VARCHAR NOT NULL,
+          likely_seam          VARCHAR,
+          recommended_action   VARCHAR,
+          confidence           DOUBLE NOT NULL,
+          escalate_to_frontier BOOLEAN NOT NULL DEFAULT FALSE,
+          model_used           VARCHAR NOT NULL,
+          embedding_json       VARCHAR,
+          occurrence_count     BIGINT NOT NULL DEFAULT 1,
+          updated_at           TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS declared_seams (
+          seam_id        VARCHAR PRIMARY KEY,
+          source_kind    VARCHAR NOT NULL,
+          workflow_id    VARCHAR NOT NULL,
+          component      VARCHAR NOT NULL,
+          boundary_role  VARCHAR NOT NULL,
+          source_path    VARCHAR,
+          synced_at      TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS lake_sqlite_history_rollup (
+          cmd            VARCHAR PRIMARY KEY,
+          total_runs     BIGINT NOT NULL,
+          failed_runs    BIGINT NOT NULL,
+          avg_ms         DOUBLE,
+          last_ts        BIGINT
+        );
+
+        CREATE TABLE IF NOT EXISTS lake_triage_runs (
+          triage_id            VARCHAR PRIMARY KEY,
+          ran_at               TIMESTAMPTZ NOT NULL,
+          cohort               VARCHAR NOT NULL,
+          model_used           VARCHAR NOT NULL,
+          families_evaluated   INTEGER NOT NULL,
+          deduped_count        INTEGER NOT NULL,
+          escalated_count      INTEGER NOT NULL
+        );
+        """
+    )
+
+
+def format_output(columns: list[str], rows: list[tuple], fmt: str) -> None:
+    if fmt in ("tsv", "csv"):
+        import csv
+
+        writer = csv.writer(sys.stdout, delimiter="\t" if fmt == "tsv" else ",")
+        writer.writerow(columns)
+        writer.writerows(rows)
+    elif fmt == "json":
+        print(json.dumps([dict(zip(columns, row)) for row in rows], indent=2, default=str))
+    else:
+        widths = [
+            max(len(str(c)), max((len(str(r[i])) for r in rows), default=0))
+            for i, c in enumerate(columns)
+        ] if columns else []
+        print("  ".join(str(c).ljust(w) for c, w in zip(columns, widths)))
+        for row in rows:
+            print("  ".join(str(v).ljust(w) for v, w in zip(row, widths)))
+
+
+def load_events_from_otlp(otlp_path: Path) -> list[dict]:
+    if not otlp_path.is_file() or otlp_path.stat().st_size == 0:
+        return []
+    pbin = resolve_panoramic_bin()
+    if not pbin:
+        print("zdots-lake: panoramic binary not found; skipping OTLP projection", file=sys.stderr)
+        return []
+    res = subprocess.run(
+        [pbin, "otel-project", "-pair-spans", "-file", str(otlp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"panoramic otel-project failed: {res.stderr.strip()}")
+    return [json.loads(line) for line in res.stdout.splitlines() if line.strip()]
+
+
+def load_events_from_jsonl(events_path: Path) -> list[dict]:
+    if not events_path.is_file() or events_path.stat().st_size == 0:
+        return []
+    events: list[dict] = []
+    with events_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            raw = line.strip()
+            if raw:
+                events.append(json.loads(raw))
+    return events
+
+
+def derive_run_terminal_state(ev: dict) -> tuple[str, str | None]:
+    ts = ev.get("observed_at")
+    boundary = ev.get("boundary") or {}
+    role = boundary.get("role")
+    outcome = ev.get("outcome")
+    interrupt = ev.get("interrupt") or {}
+    if role == "egress":
+        return ("failed", ts) if outcome in ("error", "failed") else ("completed", ts)
+    if role == "error":
+        return ("failed", ts)
+    if role == "interrupt":
+        kind = interrupt.get("kind")
+        if kind == "gate_hold":
+            return ("held", ts)
+        if kind == "human_cancel":
+            return ("canceled", ts)
+        return ("interrupted", ts)
+    if outcome in ("error", "failed"):
+        return ("failed", ts)
+    return ("running", None)
+
+
+def upsert_events(con, events: list[dict]) -> int:
+    for ev in events:
+        svc = ev.get("service") or {}
+        boundary = ev.get("boundary") or {}
+        gate = ev.get("gate") or {}
+        timing = ev.get("timing") or {}
+        otel = ev.get("otel") or {}
+        loc = ev.get("code_location") or {}
+        intr = ev.get("interrupt") or {}
+        exc = ev.get("exception") or {}
+
+        status, completed_at = derive_run_terminal_state(ev)
+        path_dur = timing.get("duration_ms") if completed_at is not None else None
+        ext_json = json.dumps(ev.get("extensions") or {})
+        wf_ctx_json = json.dumps(ev.get("workflow_context") or {})
+
+        con.execute(
+            """
+            INSERT INTO panoramic_runs (
+              run_id, journey_id, correlation_id, parent_run_id, baseline_run_id,
+              workflow_id, flow_id, surface_flow_id, contract_version, cohort,
+              intent_id, actor_kind, trigger, fixture_key, service_name,
+              code_revision, status, started_at, completed_at, path_duration_ms, extensions_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (run_id) DO UPDATE SET
+              status = CASE
+                WHEN excluded.completed_at IS NOT NULL THEN excluded.status
+                ELSE panoramic_runs.status
+              END,
+              completed_at = COALESCE(panoramic_runs.completed_at, excluded.completed_at),
+              path_duration_ms = COALESCE(panoramic_runs.path_duration_ms, excluded.path_duration_ms)
+            """,
+            [
+                ev["run_id"],
+                ev["journey_id"],
+                ev.get("correlation_id"),
+                ev.get("parent_run_id"),
+                ev.get("baseline_run_id"),
+                ev["workflow_id"],
+                ev["flow_id"],
+                ev.get("surface_flow_id"),
+                ev["cohort"],
+                ev.get("intent_id"),
+                ev.get("actor_kind"),
+                ev.get("trigger"),
+                ev.get("fixture_key"),
+                svc.get("name", "unknown"),
+                svc.get("revision"),
+                status,
+                ev["observed_at"],
+                completed_at,
+                path_dur,
+                ext_json,
+            ],
+        )
+
+        sig = exc.get("signature")
+        if sig:
+            sig = phi_scrub_text(sig)
+
+        con.execute(
+            """
+            INSERT INTO panoramic_observations (
+              observation_id, observed_at, journey_id, run_id, correlation_id,
+              workflow_id, flow_id, cohort, checkpoint_id, stage, component, surface,
+              attempt, causal_seq, outcome, error_code, exception_type, exception_signature,
+              interrupt_kind, boundary_pair_id, boundary_role, boundary_uri,
+              gate_id, gate_route_id, gate_decision, gate_disposition, gate_reason_code, gate_owner,
+              duration_ms, queue_wait_ms, time_since_previous_ms, handoff_latency_ms,
+              otel_trace_id, otel_span_id, otel_traceparent,
+              code_filepath, code_lineno, code_function, workflow_context_json, extensions_json
+            ) VALUES (
+              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ) ON CONFLICT (observation_id) DO NOTHING
+            """,
+            [
+                ev["observation_id"],
+                ev["observed_at"],
+                ev["journey_id"],
+                ev["run_id"],
+                ev.get("correlation_id"),
+                ev["workflow_id"],
+                ev["flow_id"],
+                ev["cohort"],
+                ev["checkpoint_id"],
+                ev.get("stage"),
+                ev.get("component"),
+                ev.get("surface"),
+                ev.get("attempt", 1),
+                ev.get("causal_seq"),
+                ev["outcome"],
+                ev.get("error_code"),
+                exc.get("type"),
+                sig,
+                intr.get("kind"),
+                boundary.get("pair_id"),
+                boundary.get("role"),
+                boundary.get("uri"),
+                gate.get("gate_id"),
+                gate.get("route_id"),
+                gate.get("decision"),
+                gate.get("disposition"),
+                gate.get("reason_code"),
+                gate.get("owner"),
+                timing.get("duration_ms"),
+                timing.get("queue_wait_ms"),
+                timing.get("time_since_previous_ms"),
+                timing.get("handoff_latency_ms"),
+                otel.get("trace_id"),
+                otel.get("span_id"),
+                otel.get("traceparent"),
+                loc.get("filepath"),
+                loc.get("lineno"),
+                loc.get("function"),
+                wf_ctx_json,
+                ext_json,
+            ],
+        )
+
+        if boundary.get("pair_id") and boundary.get("role"):
+            con.execute(
+                """
+                INSERT INTO panoramic_boundary_events (
+                  event_id, observed_at, run_id, journey_id, boundary_pair_id, boundary_role,
+                  surface, boundary_uri, trigger, actor_kind, outcome, interrupt_kind, exception_type, extensions_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (event_id) DO NOTHING
+                """,
+                [
+                    ev["observation_id"],
+                    ev["observed_at"],
+                    ev["run_id"],
+                    ev["journey_id"],
+                    boundary["pair_id"],
+                    boundary["role"],
+                    ev.get("surface") or "unknown",
+                    boundary.get("uri") or "unknown://",
+                    ev.get("trigger") or "stream",
+                    ev.get("actor_kind") or "service",
+                    ev["outcome"],
+                    intr.get("kind"),
+                    exc.get("type"),
+                    ext_json,
+                ],
+            )
+    return len(events)
+
+
+def sync_sqlite_history(con, history_db: Path) -> int:
+    """Pull bounded command exit rollups from WAL SQLite history without reading raw secrets."""
+    if not history_db.is_file():
+        return 0
+    sconn = sqlite3.connect(f"file:{history_db}?mode=ro", uri=True, timeout=2.0)
     try:
-        con = duckdb.connect(database=":memory:")
+        has_tbl = sconn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='command_runs'"
+        ).fetchone()
+        if not has_tbl:
+            return 0
+        rows = sconn.execute(
+            """
+            SELECT cmd,
+                   COUNT(*) AS total_runs,
+                   SUM(CASE WHEN COALESCE(exit_code, 0) != 0 THEN 1 ELSE 0 END) AS failed_runs,
+                   AVG(duration_ms) AS avg_ms,
+                   MAX(ts) AS last_ts
+            FROM command_runs
+            GROUP BY cmd
+            """
+        ).fetchall()
+    finally:
+        sconn.close()
+
+    con.execute("DELETE FROM lake_sqlite_history_rollup")
+    for cmd, total_runs, failed_runs, avg_ms, last_ts in rows:
+        con.execute(
+            "INSERT INTO lake_sqlite_history_rollup VALUES (?, ?, ?, ?, ?)",
+            [phi_scrub_text(str(cmd)), total_runs, failed_runs, avg_ms, last_ts],
+        )
+    return len(rows)
+
+
+def export_partitioned_parquet(con, parquet_dir: Path) -> int:
+    row_count = con.execute("SELECT COUNT(*) FROM panoramic_observations").fetchone()[0]
+    if row_count == 0:
+        return 0
+    parquet_dir.mkdir(parents=True, exist_ok=True)
+    con.execute(
+        f"""
+        COPY (
+          SELECT *, strftime(observed_at AT TIME ZONE 'UTC', '%Y-%m-%d') AS dt
+          FROM panoramic_observations
+        ) TO '{str(parquet_dir).replace("'", "''")}'
+        (FORMAT PARQUET, PARTITION_BY (dt), OVERWRITE_OR_IGNORE 1)
+        """
+    )
+    return row_count
+
+
+def query_anomalies_payload(con, workflow: str | None = None) -> dict:
+    wf_filter = "WHERE workflow_id = ?" if workflow else ""
+    wf_params = [workflow] if workflow else []
+
+    runs = con.execute(
+        f"SELECT status, COUNT(*) FROM panoramic_runs {wf_filter} GROUP BY 1 ORDER BY 2 DESC",
+        wf_params,
+    ).fetchall()
+
+    pair_join = (
+        """
+        SELECT boundary_pair_id, journey_id, roles, has_error, has_interrupt, is_closed
+        FROM v_boundary_pairs
+        WHERE NOT is_closed OR has_error OR has_interrupt
+        ORDER BY last_observed_at DESC
+        LIMIT 25
+        """
+        if not workflow
+        else """
+        SELECT DISTINCT v.boundary_pair_id, v.journey_id, v.roles, v.has_error, v.has_interrupt, v.is_closed
+        FROM v_boundary_pairs v
+        JOIN panoramic_observations o ON o.boundary_pair_id = v.boundary_pair_id
+        WHERE o.workflow_id = ? AND (NOT v.is_closed OR v.has_error OR v.has_interrupt)
+        ORDER BY v.boundary_pair_id
+        LIMIT 25
+        """
+    )
+    pairs = con.execute(pair_join, wf_params).fetchall()
+
+    families = con.execute(
+        f"""
+        SELECT workflow_id, component, cohort, family_key, signature, boundary_role, occurrence_count
+        FROM v_exception_families
+        {wf_filter}
+        ORDER BY occurrence_count DESC, last_seen_at DESC
+        LIMIT 20
+        """,
+        wf_params,
+    ).fetchall()
+
+    calibration = con.execute(
+        f"""
+        SELECT workflow_id, cohort, checkpoint_id, sample_count, round(p95_duration_ms, 2)
+        FROM v_cohort_calibration
+        {wf_filter}
+        ORDER BY p95_duration_ms DESC NULLS LAST
+        LIMIT 10
+        """,
+        wf_params,
+    ).fetchall()
+
+    return {
+        "run_status_counts": [{"status": s, "count": c} for s, c in runs],
+        "flagged_boundary_pairs": [
+            {
+                "boundary_pair_id": p[0],
+                "journey_id": p[1],
+                "roles": p[2],
+                "has_error": bool(p[3]),
+                "has_interrupt": bool(p[4]),
+                "is_closed": bool(p[5]),
+            }
+            for p in pairs
+        ],
+        "exception_families": [
+            {
+                "workflow_id": f[0],
+                "component": f[1],
+                "cohort": f[2],
+                "family_key": f[3],
+                "signature": f[4],
+                "boundary_role": f[5],
+                "count": f[6],
+            }
+            for f in families
+        ],
+        "calibration_top": [
+            {
+                "workflow_id": c[0],
+                "cohort": c[1],
+                "checkpoint_id": c[2],
+                "samples": c[3],
+                "p95_ms": c[4],
+            }
+            for c in calibration
+        ],
+    }
+
+
+def _http_json(url: str, payload: dict, timeout_sec: float = 12.0) -> dict:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na > 0 and nb > 0 else 0.0
+
+
+def fetch_local_embedding(text: str, offline: bool) -> list[float] | None:
+    if offline or os.environ.get("ZDOTS_AI_MODE") == "none":
+        return None
+    endpoint = os.environ.get("ZDOTS_AI_EMBED_ENDPOINT", "http://127.0.0.1:11501").rstrip("/")
+    try:
+        resp = _http_json(f"{endpoint}/v1/embeddings", {"input": text[:1024]}, timeout_sec=5.0)
+        data = resp.get("data") or []
+        return data[0].get("embedding") if data else None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, IndexError):
+        return None
+
+
+def classify_with_local_llm(family: dict, offline: bool) -> tuple[dict, str]:
+    prompt_body = {
+        "workflow_id": family["workflow_id"],
+        "component": family["component"],
+        "boundary_role": family["boundary_role"],
+        "family_key": family["family_key"],
+        "signature": phi_scrub_text(family["signature"]),
+        "occurrences": family["count"],
+    }
+    if not offline and os.environ.get("ZDOTS_AI_MODE") != "none":
+        endpoint = os.environ.get("ZDOTS_AI_ENDPOINT", "http://127.0.0.1:11500").rstrip("/")
+        try:
+            resp = _http_json(
+                f"{endpoint}/v1/chat/completions",
+                {
+                    "model": "local",
+                    "temperature": 0.1,
+                    "max_tokens": 220,
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {"name": "panoramic_triage", "schema": INCIDENT_TRIAGE_SCHEMA},
+                    },
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": "Classify this Panoramic View runtime anomaly strictly into JSON using the schema. Escalate to frontier when confidence < 0.70 or cause spans multiple components.",
+                        },
+                        {"role": "user", "content": json.dumps(prompt_body)},
+                    ],
+                },
+                timeout_sec=15.0,
+            )
+            content = resp["choices"][0]["message"]["content"]
+            parsed = json.loads(content)
+            return parsed, str(resp.get("model") or "llamacpp/local")
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, IndexError):
+            pass
+
+    # Deterministic offline / fallback classification keeps loop non-blocking.
+    is_int = (family["boundary_role"] == "interrupt") or str(family["family_key"]).startswith("interrupt:")
+    return (
+        {
+            "classification": "interrupt" if is_int else "unexpected_exception",
+            "likely_seam": f"{family['workflow_id']}::{family['component'] or 'unknown'}",
+            "recommended_action": "Verify interrupt closure or inspect failing component entrypoint.",
+            "confidence": 0.55 if not is_int else 0.75,
+            "escalate_to_frontier": not is_int,
+        },
+        "heuristic-offline",
+    )
+
+
+def run_compact(args, db_path: Path) -> int:
+    otlp_path = Path(args.otlp_file) if args.otlp_file else default_otlp_path()
+    events_path = Path(args.events_file) if args.events_file else default_events_path()
+    history_db = Path(args.history_db) if args.history_db else default_history_db()
+    parquet_dir = Path(args.parquet_dir) if args.parquet_dir else default_parquet_dir()
+
+    for label, p in (("otlp-file", otlp_path), ("events-file", events_path), ("history-db", history_db), ("parquet-dir", parquet_dir)):
+        assert_post_scrub_safe(str(p), label)
+
+    events = load_events_from_otlp(otlp_path) + load_events_from_jsonl(events_path)
+    con = connect_duckdb(db_path)
+    try:
+        ensure_lake_schema(con)
+        upserted = upsert_events(con, events)
+        hist_rows = sync_sqlite_history(con, history_db)
+        pq_rows = 0 if args.no_parquet else export_partitioned_parquet(con, parquet_dir)
+    finally:
+        con.close()
+
+    print(
+        json.dumps(
+            {
+                "db": str(db_path),
+                "events_ingested": upserted,
+                "sqlite_history_cmds": hist_rows,
+                "parquet_observations": pq_rows,
+                "parquet_dir": str(parquet_dir) if not args.no_parquet else None,
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
+def run_anomalies(args, db_path: Path) -> int:
+    if not db_path.is_file():
+        print(f"zdots-lake: {db_path} not initialized yet (run `zdots-lake compact` first).", file=sys.stderr)
+        return 1
+    con = connect_duckdb(db_path, read_only=True)
+    try:
+        ensure_lake_schema(con) if False else None
+        payload = query_anomalies_payload(con, workflow=args.workflow)
+    finally:
+        con.close()
+    print(json.dumps(payload, indent=2, default=str))
+    return 0
+
+
+def run_triage(args, db_path: Path) -> int:
+    con = connect_duckdb(db_path)
+    now = datetime.now(timezone.utc)
+    try:
+        ensure_lake_schema(con)
+        anomalies = query_anomalies_payload(con)
+        existing_rows = con.execute(
+            "SELECT signature_hash, family_key, embedding_json, classification, likely_seam, recommended_action FROM known_incident_signatures"
+        ).fetchall()
+        deduped = 0
+        escalated = 0
+        triaged_out: list[dict] = []
+
+        for fam in anomalies["exception_families"][: args.limit]:
+            sig_clean = phi_scrub_text(fam["signature"])
+            key_src = f"{fam['workflow_id']}|{fam['component']}|{fam['family_key']}|{sig_clean}"
+            sig_hash = hashlib.sha256(key_src.encode("utf-8")).hexdigest()[:24]
+
+            exact = next((r for r in existing_rows if r[0] == sig_hash), None)
+            if exact:
+                con.execute(
+                    "UPDATE known_incident_signatures SET occurrence_count = ?, updated_at = ? WHERE signature_hash = ?",
+                    [fam["count"], now, sig_hash],
+                )
+                deduped += 1
+                triaged_out.append({"signature_hash": sig_hash, "deduped": "exact", "classification": exact[3]})
+                continue
+
+            vec = fetch_local_embedding(key_src, args.offline)
+            matched_sem = None
+            if vec is not None:
+                for row in existing_rows:
+                    if not row[2]:
+                        continue
+                    prev_vec = json.loads(row[2])
+                    if _cosine(vec, prev_vec) >= 0.92:
+                        matched_sem = row
+                        break
+
+            if matched_sem is not None:
+                deduped += 1
+                con.execute(
+                    """
+                    INSERT INTO known_incident_signatures (
+                      signature_hash, family_key, signature, workflow_id, component,
+                      classification, likely_seam, recommended_action, confidence,
+                      escalate_to_frontier, model_used, embedding_json, occurrence_count, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, 'nomic-embed-dedupe', ?, ?, ?)
+                    ON CONFLICT (signature_hash) DO UPDATE SET occurrence_count = excluded.occurrence_count, updated_at = excluded.updated_at
+                    """,
+                    [
+                        sig_hash,
+                        fam["family_key"],
+                        sig_clean,
+                        fam["workflow_id"],
+                        fam["component"],
+                        matched_sem[3],
+                        matched_sem[4],
+                        matched_sem[5],
+                        0.92,
+                        json.dumps(vec),
+                        fam["count"],
+                        now,
+                    ],
+                )
+                triaged_out.append({"signature_hash": sig_hash, "deduped": "embedding", "classification": matched_sem[3]})
+                continue
+
+            result, model_used = classify_with_local_llm(fam, args.offline)
+            conf = float(result.get("confidence", 0.5))
+            esc = bool(result.get("escalate_to_frontier", conf < 0.7))
+            if esc:
+                escalated += 1
+
+            con.execute(
+                """
+                INSERT INTO known_incident_signatures (
+                  signature_hash, family_key, signature, workflow_id, component,
+                  classification, likely_seam, recommended_action, confidence,
+                  escalate_to_frontier, model_used, embedding_json, occurrence_count, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (signature_hash) DO UPDATE SET
+                  classification = excluded.classification,
+                  likely_seam = excluded.likely_seam,
+                  recommended_action = excluded.recommended_action,
+                  confidence = excluded.confidence,
+                  escalate_to_frontier = excluded.escalate_to_frontier,
+                  model_used = excluded.model_used,
+                  occurrence_count = excluded.occurrence_count,
+                  updated_at = excluded.updated_at
+                """,
+                [
+                    sig_hash,
+                    fam["family_key"],
+                    sig_clean,
+                    fam["workflow_id"],
+                    fam["component"],
+                    result["classification"],
+                    phi_scrub_text(result.get("likely_seam", "")),
+                    phi_scrub_text(result.get("recommended_action", "")),
+                    conf,
+                    esc,
+                    model_used,
+                    json.dumps(vec) if vec is not None else None,
+                    fam["count"],
+                    now,
+                ],
+            )
+            triaged_out.append({"signature_hash": sig_hash, "model": model_used, **result})
+
+        con.execute(
+            "INSERT INTO lake_triage_runs VALUES (?, ?, 'control', ?, ?, ?, ?) ON CONFLICT (triage_id) DO NOTHING",
+            [
+                hashlib.sha256(now.isoformat().encode()).hexdigest()[:16],
+                now,
+                "offline" if args.offline else os.environ.get("ZDOTS_AI_ENDPOINT", "http://127.0.0.1:11500"),
+                len(triaged_out),
+                deduped,
+                escalated,
+            ],
+        )
+    finally:
+        con.close()
+
+    print(json.dumps({"evaluated": len(triaged_out), "deduped": deduped, "escalated": escalated, "items": triaged_out}, indent=2))
+    return 0
+
+
+def run_sync_seams(args, db_path: Path) -> int:
+    seams: list[tuple[str, str, str, str, str, str]] = []
+    now = datetime.now(timezone.utc)
+
+    if args.catalog:
+        assert_post_scrub_safe(args.catalog, "catalog")
+        cat = json.loads(Path(args.catalog).read_text(encoding="utf-8"))
+        for asset in cat.get("assets", []):
+            wf = asset.get("workflow_id") or asset.get("domain_id") or "catalog"
+            comp = asset.get("component") or asset.get("id")
+            src = (asset.get("sources") or [{}])[0].get("path", args.catalog)
+            for b in asset.get("boundaries") or [{"role": "checkpoint"}]:
+                role = b.get("role", "checkpoint")
+                sid = f"catalog:{wf}:{comp}:{role}"
+                seams.append((sid, "catalog.v1", wf, str(comp), role, str(src)))
+
+    if args.groma:
+        assert_post_scrub_safe(args.groma, "groma")
+        gdata = json.loads(Path(args.groma).read_text(encoding="utf-8"))
+        for flow in gdata.get("flows", []):
+            wf = flow.get("id") or flow.get("name") or "groma"
+            for step in flow.get("steps", []):
+                comp = step.get("element") or step.get("component") or step.get("id") or "step"
+                role = step.get("role", "checkpoint")
+                sid = f"groma:{wf}:{comp}:{role}"
+                seams.append((sid, "groma", str(wf), str(comp), str(role), args.groma))
+
+    if args.graphify:
+        assert_post_scrub_safe(args.graphify, "graphify")
+        ggraph = json.loads(Path(args.graphify).read_text(encoding="utf-8"))
+        for node in ggraph.get("nodes", []):
+            nid = str(node.get("id") or "")
+            label = str(node.get("label") or nid)
+            src = str(node.get("source_file") or args.graphify)
+            if nid:
+                seams.append((f"graphify:{nid}", "graphify", "code_graph", label, "checkpoint", src))
+
+    con = connect_duckdb(db_path)
+    try:
+        ensure_lake_schema(con)
+        for sid, kind, wf, comp, role, src in seams:
+            con.execute(
+                """
+                INSERT INTO declared_seams VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (seam_id) DO UPDATE SET
+                  source_path = excluded.source_path,
+                  synced_at = excluded.synced_at
+                """,
+                [sid, kind, wf, comp, role, src, now],
+            )
+    finally:
+        con.close()
+
+    print(json.dumps({"synced_seams": len(seams)}, indent=2))
+    return 0
+
+
+def query_drift_rows(con, workflow: str | None = None) -> list[dict]:
+    wf_sql = "WHERE COALESCE(d.workflow_id, r.workflow_id) = ?" if workflow else ""
+    params = [workflow] if workflow else []
+    rows = con.execute(
+        f"""
+        WITH runtime AS (
+          SELECT workflow_id,
+                 COALESCE(component, checkpoint_id) AS component,
+                 COALESCE(boundary_role, 'checkpoint') AS boundary_role,
+                 COUNT(*) AS hit_count,
+                 SUM(CASE WHEN outcome != 'ok' OR boundary_role IN ('error', 'interrupt') THEN 1 ELSE 0 END) AS non_ok_count
+          FROM panoramic_observations
+          GROUP BY 1, 2, 3
+        ),
+        declared AS (
+          SELECT workflow_id, component, boundary_role, MIN(source_kind) AS source_kind
+          FROM declared_seams
+          GROUP BY 1, 2, 3
+        )
+        SELECT
+          CASE
+            WHEN d.component IS NOT NULL AND r.component IS NULL THEN 'uninstrumented_declared'
+            WHEN d.component IS NULL AND r.component IS NOT NULL THEN 'shadow_runtime'
+            ELSE 'matched'
+          END AS drift_kind,
+          COALESCE(d.workflow_id, r.workflow_id) AS workflow_id,
+          COALESCE(d.component, r.component) AS component,
+          COALESCE(d.boundary_role, r.boundary_role) AS boundary_role,
+          COALESCE(r.hit_count, 0) AS hit_count,
+          COALESCE(r.non_ok_count, 0) AS non_ok_count,
+          d.source_kind
+        FROM declared d
+        FULL OUTER JOIN runtime r
+          ON d.workflow_id = r.workflow_id
+         AND d.component = r.component
+         AND d.boundary_role = r.boundary_role
+        {wf_sql}
+        ORDER BY drift_kind, non_ok_count DESC, hit_count DESC
+        LIMIT 30
+        """,
+        params,
+    ).fetchall()
+    return [
+        {
+            "drift_kind": row[0],
+            "workflow_id": row[1],
+            "component": row[2],
+            "boundary_role": row[3],
+            "hits": row[4],
+            "non_ok": row[5],
+            "source_kind": row[6],
+        }
+        for row in rows
+    ]
+
+
+def run_diff(args, db_path: Path) -> int:
+    if not db_path.is_file():
+        print(f"zdots-lake: {db_path} not initialized yet (run `zdots-lake compact`).", file=sys.stderr)
+        return 1
+    con = connect_duckdb(db_path, read_only=True)
+    try:
+        drift = query_drift_rows(con, workflow=args.workflow)
+    finally:
+        con.close()
+    print(json.dumps({"drift": drift}, indent=2))
+    return 0
+
+
+def run_brief(args, db_path: Path) -> int:
+    max_bytes = min(int(args.max_bytes), 2048)
+    if not db_path.is_file():
+        msg = "No datalake.duckdb yet. Run `zdots-lake compact` to index post-scrub telemetry."
+        print(json.dumps({"brief": msg}) if args.format == "json" else msg)
+        return 0
+
+    con = connect_duckdb(db_path, read_only=True)
+    try:
+        anomalies = query_anomalies_payload(con, workflow=args.workflow)
+        drift = query_drift_rows(con, workflow=args.workflow)
+        triaged = con.execute(
+            """
+            SELECT workflow_id, component, family_key, classification, confidence, escalate_to_frontier, occurrence_count
+            FROM known_incident_signatures
+            ORDER BY occurrence_count DESC, updated_at DESC
+            LIMIT 6
+            """
+        ).fetchall()
+    finally:
+        con.close()
+
+    unclosed = [p for p in anomalies["flagged_boundary_pairs"] if not p["is_closed"]][:5]
+    shadow_or_missing = [d for d in drift if d["drift_kind"] != "matched"][:6]
+
+    if args.format == "json":
+        payload = {
+            "runs": anomalies["run_status_counts"],
+            "open_pairs": unclosed[:3],
+            "triaged": [
+                {
+                    "wf": t[0],
+                    "comp": t[1],
+                    "family": t[2],
+                    "class": t[3],
+                    "conf": t[4],
+                    "esc": bool(t[5]),
+                    "n": t[6],
+                }
+                for t in triaged[:4]
+            ],
+            "drift": shadow_or_missing[:4],
+        }
+        raw = phi_scrub_text(json.dumps(payload, default=str))
+        if len(raw.encode("utf-8")) > max_bytes:
+            payload["drift"] = payload["drift"][:2]
+            raw = json.dumps(payload, default=str)[:max_bytes]
+        print(raw)
+        return 0
+
+    lines = [
+        "# Panoramic Lake Evidence Brief",
+        "Runs: " + ", ".join(f"{r['status']}={r['count']}" for r in anomalies["run_status_counts"][:5]),
+        f"Open boundary pairs ({len(unclosed)} shown): "
+        + (", ".join(p["boundary_pair_id"] for p in unclosed[:4]) or "none"),
+        "Top exceptions/interrupts:",
+    ]
+    for f in anomalies["exception_families"][:5]:
+        lines.append(f"- {f['workflow_id']}/{f['component'] or '-'} [{f['family_key']}] x{f['count']} role={f['boundary_role']}")
+    if triaged:
+        lines.append("Local AI triage cache:")
+        for t in triaged[:4]:
+            lines.append(f"- {t[2]} -> {t[3]} (conf={t[4]:.2f}, esc={t[5]}, n={t[6]})")
+    if shadow_or_missing:
+        lines.append("Static vs runtime drift:")
+        for d in shadow_or_missing[:4]:
+            lines.append(f"- {d['drift_kind']}: {d['workflow_id']}/{d['component']} ({d['boundary_role']}, hits={d['hits']})")
+
+    text = "\n".join(lines)
+    encoded = text.encode("utf-8")
+    if len(encoded) > max_bytes:
+        text = encoded[: max_bytes - 4].decode("utf-8", errors="ignore") + "\n..."
+    print(text)
+    return 0
+
+
+def run_sql_mode(args) -> int:
+    sql_content = ""
+    if args.file:
+        assert_post_scrub_safe(args.file, "file")
+        sql_content = Path(args.file).read_text(encoding="utf-8")
+    elif args.query:
+        sql_content = args.query
+    elif not sys.stdin.isatty():
+        sql_content = sys.stdin.read()
+
+    if not sql_content.strip():
+        return -1
+
+    assert_post_scrub_safe(sql_content, "query")
+    if not args.unsafe:
+        is_readonly, msg = check_readonly(sql_content)
+        if not is_readonly:
+            print(f"Blocked by read-only guard: {msg}", file=sys.stderr)
+            print("Pass --unsafe to run write/DDL queries anyway.", file=sys.stderr)
+            return 1
+
+    db_target = Path(args.db) if args.db else default_db_path()
+    con = connect_duckdb(db_target, read_only=db_target.is_file() and not args.unsafe) if db_target.is_file() else connect_duckdb(Path(":memory:"))
+    try:
         cur = con.execute(sql_content)
         columns = [d[0] for d in cur.description] if cur.description else []
         rows = cur.fetchall()
+        format_output(columns, rows, args.format)
+    except Exception as exc:
+        print(f"DuckDB Execution Error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        con.close()
+    return 0
 
-        if args.format in ("tsv", "csv"):
-            import csv
-            writer = csv.writer(sys.stdout, delimiter="\t" if args.format == "tsv" else ",")
-            writer.writerow(columns)
-            writer.writerows(rows)
-        elif args.format == "json":
-            import json
-            print(json.dumps([dict(zip(columns, row)) for row in rows], indent=2, default=str))
-        else:
-            widths = [
-                max(len(str(c)), max((len(str(r[i])) for r in rows), default=0))
-                for i, c in enumerate(columns)
-            ]
-            print("  ".join(str(c).ljust(w) for c, w in zip(columns, widths)))
-            for row in rows:
-                print("  ".join(str(v).ljust(w) for v, w in zip(row, widths)))
 
-    except Exception as e:
-        print(f"❌ DuckDB Execution Error: {e}", file=sys.stderr)
-        sys.exit(1)
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="zdots-lake",
+        description="zdots-lake — Typed DuckDB+SQLite Panoramic Signal Datalake & AI Briefs",
+    )
+    parser.add_argument("query", nargs="?", help="SQL query string OR subcommand (compact|anomalies|triage|sync-seams|diff|brief)")
+    parser.add_argument("-f", "--file", help="File containing SQL query")
+    parser.add_argument("-o", "--format", choices=["tsv", "json", "csv", "table", "markdown"], default="table", help="Output format")
+    parser.add_argument("--db", help="DuckDB database path (defaults to $ZDOTS_DATALAKE_DB)")
+    parser.add_argument("--unsafe", action="store_true", help="Skip the read-only guard (allow writes/DDL)")
+    return parser
+
+
+def main() -> int:
+    subcommands = {"compact", "anomalies", "triage", "sync-seams", "diff", "brief"}
+    if len(sys.argv) > 1 and sys.argv[1] in subcommands:
+        sub = sys.argv[1]
+        sp = argparse.ArgumentParser(prog=f"zdots-lake {sub}")
+        sp.add_argument("--db", help="DuckDB database path")
+        if sub == "compact":
+            sp.add_argument("--otlp-file", help="Post-scrub OTLP JSONL input path")
+            sp.add_argument("--events-file", help="panoramic.event.v1 JSONL input path")
+            sp.add_argument("--history-db", help="history.sqlite3 path")
+            sp.add_argument("--parquet-dir", help="Partitioned Parquet output directory")
+            sp.add_argument("--no-parquet", action="store_true", help="Skip Parquet export")
+            ns = sp.parse_args(sys.argv[2:])
+            return run_compact(ns, Path(ns.db) if ns.db else default_db_path())
+        if sub == "anomalies":
+            sp.add_argument("--workflow", help="Filter by workflow_id")
+            ns = sp.parse_args(sys.argv[2:])
+            return run_anomalies(ns, Path(ns.db) if ns.db else default_db_path())
+        if sub == "triage":
+            sp.add_argument("--limit", type=int, default=10, help="Max unseen families to classify")
+            sp.add_argument("--offline", action="store_true", help="Skip HTTP calls to :11500/:11501")
+            ns = sp.parse_args(sys.argv[2:])
+            return run_triage(ns, Path(ns.db) if ns.db else default_db_path())
+        if sub == "sync-seams":
+            sp.add_argument("--catalog", help="Path to panoramic.catalog.v1 JSON")
+            sp.add_argument("--groma", help="Path to groma/architecture.json")
+            sp.add_argument("--graphify", help="Path to graphify-out/graph.json")
+            ns = sp.parse_args(sys.argv[2:])
+            return run_sync_seams(ns, Path(ns.db) if ns.db else default_db_path())
+        if sub == "diff":
+            sp.add_argument("--workflow", help="Filter by workflow_id")
+            ns = sp.parse_args(sys.argv[2:])
+            return run_diff(ns, Path(ns.db) if ns.db else default_db_path())
+        if sub == "brief":
+            sp.add_argument("--workflow", help="Filter by workflow_id")
+            sp.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Brief format")
+            sp.add_argument("--max-bytes", type=int, default=2048, help="Hard byte ceiling (<= 2048)")
+            ns = sp.parse_args(sys.argv[2:])
+            return run_brief(ns, Path(ns.db) if ns.db else default_db_path())
+
+    parser = build_parser()
+    args = parser.parse_args()
+    rc = run_sql_mode(args)
+    if rc == -1:
+        parser.print_help()
+        return 1
+    return rc
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

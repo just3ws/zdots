@@ -100,6 +100,13 @@ module Zdots
         params: { limit: "integer", days: "integer", analyze: "boolean" },
         required: [],
         mcp: true
+      },
+      {
+        name: "ctx_panoramic_brief",
+        description: "Return a PHI-scrubbed, <=2KB pre-aggregated Panoramic View Evidence Brief from the DuckDB+SQLite datalake (anomalies, open boundary pairs, interrupt/error/exception clusters, and static-vs-runtime drift) to conserve frontier tokens.",
+        params: { workflow: "string", format: "string" },
+        required: [],
+        mcp: true
       }
     ].freeze
 

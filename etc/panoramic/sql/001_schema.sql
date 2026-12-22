@@ -68,8 +68,11 @@ CREATE TABLE IF NOT EXISTS panoramic.observations (
   attempt                INTEGER NOT NULL DEFAULT 1 CHECK (attempt >= 1),
   outcome                TEXT NOT NULL,
   error_code             TEXT,
+  exception_type         TEXT,
+  exception_signature    TEXT,
+  interrupt_kind         TEXT CHECK (interrupt_kind IS NULL OR interrupt_kind IN ('signal', 'timeout', 'backpressure', 'human_cancel', 'gate_hold')),
   boundary_pair_id       TEXT,
-  boundary_role          TEXT CHECK (boundary_role IS NULL OR boundary_role IN ('ingress', 'egress', 'handoff', 'gate', 'checkpoint', 'error')),
+  boundary_role          TEXT CHECK (boundary_role IS NULL OR boundary_role IN ('ingress', 'egress', 'handoff', 'gate', 'checkpoint', 'interrupt', 'error')),
   boundary_uri           TEXT,
   gate_id                TEXT,
   gate_route_id          TEXT,
@@ -110,12 +113,14 @@ CREATE TABLE IF NOT EXISTS panoramic.boundary_events (
   run_id           TEXT REFERENCES panoramic.runs(run_id) ON DELETE RESTRICT,
   journey_id       TEXT NOT NULL,
   boundary_pair_id TEXT NOT NULL,
-  boundary_role    TEXT NOT NULL CHECK (boundary_role IN ('ingress', 'egress', 'handoff', 'gate', 'checkpoint', 'error')),
+  boundary_role    TEXT NOT NULL CHECK (boundary_role IN ('ingress', 'egress', 'handoff', 'gate', 'checkpoint', 'interrupt', 'error')),
   surface          TEXT NOT NULL,
   boundary_uri     TEXT NOT NULL,
   trigger          TEXT NOT NULL,
   actor_kind       TEXT NOT NULL,
   outcome          TEXT NOT NULL,
+  interrupt_kind   TEXT CHECK (interrupt_kind IS NULL OR interrupt_kind IN ('signal', 'timeout', 'backpressure', 'human_cancel', 'gate_hold')),
+  exception_type   TEXT,
   extensions       JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 

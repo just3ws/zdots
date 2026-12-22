@@ -61,7 +61,8 @@ SELECT
   MAX(b.observed_at) AS last_observed_at,
   EXTRACT(EPOCH FROM (MAX(b.observed_at) - MIN(b.observed_at))) * 1000.0 AS span_ms,
   BOOL_OR(b.boundary_role = 'error') AS has_error,
-  BOOL_OR(b.boundary_role = 'ingress') AND (BOOL_OR(b.boundary_role IN ('egress', 'error'))) AS is_closed
+  BOOL_OR(b.boundary_role = 'ingress') AND (BOOL_OR(b.boundary_role IN ('egress', 'error', 'interrupt'))) AS is_closed,
+  BOOL_OR(b.boundary_role = 'interrupt') AS has_interrupt
 FROM panoramic.boundary_events b
 GROUP BY b.boundary_pair_id;
 

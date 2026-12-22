@@ -159,6 +159,17 @@ def tool_ctx_recommendations(args)
   res[:exit_code] == 0 ? res[:stdout] : "Error fetching recommendations: #{res[:stderr]}"
 end
 
+def tool_ctx_panoramic_brief(args)
+  lake_bin = File.join(BIN, "zdots-lake")
+  cmd = [lake_bin, "brief"]
+  fmt = args["format"].to_s.strip
+  cmd += ["--format", fmt] unless fmt.empty?
+  wf = args["workflow"].to_s.strip
+  cmd += ["--workflow", wf] unless wf.empty?
+  stdout, stderr, status = Open3.capture3(*cmd)
+  status.exitstatus == 0 ? stdout : "Error building panoramic brief: #{stderr}"
+end
+
 # ---------------------------------------------------------------------------
 # Dispatch
 # ---------------------------------------------------------------------------
@@ -188,6 +199,7 @@ def call_tool(name, args)
   when "ctx_jobs"            then tool_ctx_jobs(args)
   when "ctx_pipeline_events" then tool_ctx_pipeline_events(args)
   when "ctx_recommendations" then tool_ctx_recommendations(args)
+  when "ctx_panoramic_brief" then tool_ctx_panoramic_brief(args)
   when "living_docs"         then tool_ctx_living_docs(args)
   else raise "Unknown tool: #{name}"
   end

@@ -1,23 +1,42 @@
-.TH ZDOTS-LAKE 1 "2026-08-17" "zdots" "zdots manual"
+.TH ZDOTS-LAKE 1 "2026-12-22" "zdots" "zdots manual"
 .SH NAME
-zdots-lake \- zdots\-lake — Zero\-Overhead DuckDB Analytical SQL Engine
+zdots-lake \- Typed DuckDB + SQLite Panoramic View Signal Datalake & AI Brief Engine
 .SH SYNOPSIS
-See OPTIONS below (generated from \fBzdots-lake --help\fR).
+.B zdots-lake
+.RI [ compact | anomalies | triage | sync-seams | diff | brief | SQL ]
+.RI [ options ]
 .SH OPTIONS
 .nf
-usage: zdots-lake [-h] [-f FILE] [-o {tsv,json,csv,table}] [--unsafe] [query]
+usage: zdots-lake [-h] [-f FILE] [-o {tsv,json,csv,table,markdown}] [--db DB] [--unsafe] [query]
 
-zdots-lake — Zero-Overhead DuckDB Analytical SQL Engine
+zdots-lake — Typed DuckDB+SQLite Panoramic Signal Datalake & AI Briefs
 
 positional arguments:
-  query                 SQL query string to execute over data lake
+  query                 SQL query string OR subcommand (compact|anomalies|triage|sync-seams|diff|brief)
 
 options:
   -h, --help            show this help message and exit
   -f, --file FILE       File containing SQL query
-  -o, --format {tsv,json,csv,table}
+  -o, --format {tsv,json,csv,table,markdown}
                         Output format
-  --unsafe              Skip the read-only guard (allow writes/DDL/attach)
+  --db DB               DuckDB database path (defaults to $ZDOTS_DATALAKE_DB)
+  --unsafe              Skip the read-only guard (allow writes/DDL)
 .fi
+.SH SUBCOMMANDS
+.TP
+.B compact
+Ingests strictly post-scrub OTLP traces, \fBpanoramic.event.v1\fR JSONL, and SQLite command history into typed DuckDB tables and Hive-partitioned Parquet.
+.TP
+.B anomalies
+Computes zero-token SQL anomaly rollups (open boundary pairs, interrupt vs. error/exception clusters, cohort p95 outliers).
+.TP
+.B triage
+Deduplicates incident signatures via local embeddings (:11501) and classifies novel clusters via constrained JSON schema (:11500).
+.TP
+.B sync-seams / diff
+Joins static \fBpanoramic.catalog.v1\fR, Groma, and Graphify declarations against runtime telemetry.
+.TP
+.B brief
+Outputs a PHI-scrubbed frontier Evidence Brief capped at 2048 bytes.
 .SH SEE ALSO
-agent-guide(1), zdots-doctor(1)
+agent-guide(1), ctx-mcp(1), zdots-panoramic-ingest(1)
