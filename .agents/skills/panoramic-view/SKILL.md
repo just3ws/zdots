@@ -77,6 +77,24 @@ Any agent acting as **Pavel** across Antigravity (`agy`), Codex CLI (`codex`), C
    - Inspect aggregated pattern recommendations with `zdots-ctx recommend` (or `ctx-mcp` `ctx_recommendations`) before repeating known workarounds.
 4. **Attribute handoffs and follow shared rules:** Tag gate stamps with the executing harness (`--owner codex`, `claude`, `agy`, `gm`, `zomp`, or `pavel`), follow zero-AI-attribution rules with sole authorship `Mike Hall <mike@just3ws.com>`, avoid em dashes (`U+2014`), and commit signed (`-S`).
 
+## Sensemaking & Boundary Candidate Derivation (Workflow -> Instrumentation)
+
+When working with the human operator to map an unfamiliar or evolving discrete workflow in any codebase (full guide: `docs/agent-sensemaking-guide.md` in `panoramicviewlabs/spec`):
+
+1. **Run the Three-Account Sensemaking Loop:**
+   - Capture the human's understanding first (actor goal, expected flow, suspected blind spots, explicit unknowns).
+   - Inspect the discrete implemented path (`file:line`, routes, queues, DB state transitions, schemas) and runtime evidence (OTLP traces, logs, `v_boundary_pairs`).
+   - Surface every delta between belief, code, and runtime as a concrete candidate rather than abstract guesses.
+2. **Instrument the Shared State-Transition Seam:**
+   - Derive candidate `ingress`, `egress`, and interrupt/`error` points (`gate.disposition` `held|deferred|rejected|failed`) tied to real code locations.
+   - Anchor on the shared seam where a state change commits AND acts as `ingress` into the next state, propagating `journey_id`, `run_id`, and `correlation_id` across that transition so intermediate failures cannot vanish between states.
+3. **Preserve 1:1 `pair_id` Coupling Across Distributed Paths:**
+   - A workflow may have multiple ingresses and multiple egresses serving one business goal (`journey_id`), and egress decisions may be distributed.
+   - Still aim for **one `ingress` paired to one resolved `egress` (or interrupt/`error`) per `boundary_pair_id`** so `panoramic.v_boundary_pairs` cleanly evaluates `is_closed`.
+   - For genuine fan-out/fan-in distributed decisions, keep one outer `1:1` `pair_id` around the goal and spawn nested child runs (`parent_run_id`, shared `correlation_id`, child `pair_id` per distributed branch).
+4. **Correlate Recommendations to Production Reality:**
+   - Express proposed candidates as `panoramic.catalog.v1` entries (`lifecycle: "candidate"`) anchored to verified `path:start_line..end_line` and checked with `panoramic verify catalog`, verified for state invariants with `panoramic verify z3`, tested with stock OTLP + `panoramic otel-project`, and recorded in `zdots-ctx` / `zdots-issue` / handoffs.
+
 ## Open Contracts & Toolchain (`panoramicviewlabs`)
 
 Panoramic View concepts are centralized as open, OTel-aligned contracts first and thin language bindings second under `https://github.com/panoramicviewlabs`:
