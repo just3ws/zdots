@@ -71,14 +71,28 @@ end
 
 cmd = ARGV.first || "build"
 
+def panoramic_bin
+  stdout, _err, status = Open3.capture3("which", "panoramic")
+  status.success? && !stdout.strip.empty? ? stdout.strip : nil
+end
+
 case cmd
 when "-h", "--help", "help"
   puts USAGE
   exit 0
 when "build"
-  d2_count, dot_count = compile_all(OUT_DIR)
-  puts "zdots-diagrams: compiled #{d2_count} D2 and #{dot_count} Graphviz diagram(s) into docs/diagrams/svg/."
+  if (pbin = panoramic_bin)
+    run_cmd(pbin, "verify", "diagrams", "--dir", SRC_DIR, "--out", OUT_DIR)
+  else
+    d2_count, dot_count = compile_all(OUT_DIR)
+    puts "zdots-diagrams: compiled #{d2_count} D2 and #{dot_count} Graphviz diagram(s) into docs/diagrams/svg/."
+  end
 when "check"
+  if (pbin = panoramic_bin)
+    run_cmd(pbin, "verify", "diagrams", "--dir", SRC_DIR, "--out", OUT_DIR, "--check")
+    puts "zdots-diagrams: all committed SVGs match their sources."
+    exit 0
+  end
   drifted = []
   Dir.mktmpdir("zdots-diagrams-") do |tmp|
     compile_all(tmp)
