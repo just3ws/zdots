@@ -5,6 +5,7 @@ zdots-panoramic-ingest \- Load panoramic.event.v1 JSONL evidence into PostgreSQL
 .B zdots-panoramic-ingest
 .RI [ --file " path]"
 .RI [ --db " dsn]"
+.RI [ --otlp ]
 .RI [ --dry-run ]
 .RI [ --help ]
 .SH DESCRIPTION
@@ -13,22 +14,26 @@ delegates to
 .B panoramic ingest-pg
 to persist append-only
 .B panoramic.event.v1
-JSONL observations and gate stamps into the
+JSONL observations, gate stamps, or projected collector OTLP traces into the
 .B panoramic
 PostgreSQL schema inside the local
 .B my
 knowledge database.
 .SH OPTIONS
 .nf
-  -f, --file <path>   JSONL input file (default: PANORAMIC_SINK or ~/.local/state/zdots/panoramic-events.jsonl)
+  -f, --file <path>   Input file (default: PANORAMIC_SINK or ~/.local/state/zdots/panoramic-events.jsonl; with --otlp: ~/.local/state/zsh/panoramic-traces.jsonl)
   -d, --db <dsn>      PostgreSQL DSN or database name (default: ZDOTS_MIGRATION_URL or postgresql:///my)
+      --otlp          Project OTLP ExportTraceServiceRequest JSONL via panoramic ingest-pg -otlp
       --dry-run       Print generated SQL instead of executing via psql
   -h, --help          Show this help
 .fi
 .SH ENVIRONMENT
 .TP
 .B PANORAMIC_SINK
-Default JSONL path when \fB--file\fR is omitted.
+Default event JSONL path when \fB--file\fR is omitted.
+.TP
+.B PANORAMIC_OTLP_SINK
+Default OTLP trace JSONL path when \fB--otlp\fR is set and \fB--file\fR is omitted.
 .TP
 .B PANORAMIC_PG_DSN / ZDOTS_MIGRATION_URL
 Default PostgreSQL connection string when \fB--db\fR is omitted.

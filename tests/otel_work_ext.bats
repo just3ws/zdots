@@ -143,3 +143,18 @@ YAML
   [ "$status" -eq 0 ]
   [ "$(q 'connectors.forward/ext-traces')" = 'null' ]
 }
+
+@test "base config includes post-scrub traces/panoramic tap and local otel.d loads cleanly" {
+  export ZDOTS_LOCAL_OTEL_EXT="$BATS_TEST_TMPDIR/local-ext"
+  mkdir -p "$ZDOTS_LOCAL_OTEL_EXT/otel.d"
+  cat > "$ZDOTS_LOCAL_OTEL_EXT/otel.d/local-smoke.yaml" <<'YAML'
+cors_origins:
+  - "https://panoramicviewlabs.localhost"
+YAML
+  run env ZDOTDIR="$REPO_ROOT" ZDOTS_WORK_EXT="$ZDOTS_WORK_EXT" ZDOTS_LOCAL_OTEL_EXT="$ZDOTS_LOCAL_OTEL_EXT" \
+    "$REPO_ROOT/libexec/zdots-otel-phi-compile" --no-probe -o "$OUT"
+  [ "$status" -eq 0 ]
+  [ "$(q 'service.pipelines.traces/panoramic.receivers')" = '["forward/panoramic"]' ]
+  q 'service.pipelines.traces/panoramic.processors' | grep -q '"redaction/phi"'
+  q 'receivers.otlp.protocols.http.cors.allowed_origins' | grep -q 'panoramicviewlabs.localhost'
+}

@@ -84,3 +84,17 @@ teardown() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"1"* ]]
 }
+
+@test "zdots-panoramic-ingest --otlp --dry-run projects OTLP traces into panoramic SQL" {
+  local pbin
+  pbin="$(command -v panoramic 2>/dev/null || printf '%s/.local/bin/panoramic' "$HOME")"
+  [ -x "$pbin" ] || skip "panoramic binary not installed"
+
+  local otlp="$TMP_DIR/panoramic-traces.jsonl"
+  printf '%s\n' '{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"zdots-shell"}}]},"scopeSpans":[{"spans":[{"traceId":"4bf92f3577b34da6a3ce929d0e0e4736","spanId":"00f067aa0ba902b7","name":"panoramic.tap.probe","startTimeUnixNano":"1766435000000000000","endTimeUnixNano":"1766435000010000000","attributes":[{"key":"panoramic.journey.id","value":{"stringValue":"j-otlp-tap-1"}},{"key":"panoramic.cohort","value":{"stringValue":"control"}},{"key":"panoramic.boundary.role","value":{"stringValue":"ingress"}}]}]}]}]}' > "$otlp"
+
+  run "$INGEST_BIN" --otlp --dry-run --file "$otlp"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"j-otlp-tap-1"* ]]
+  [[ "$output" == *"panoramic.observations"* ]]
+}

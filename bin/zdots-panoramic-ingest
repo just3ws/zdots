@@ -3,7 +3,7 @@
 # name: zdots-panoramic-ingest
 # domain: telemetry
 # purpose: Load panoramic.event.v1 JSONL evidence into the panoramic PostgreSQL schema via panoramic ingest-pg
-# usage: zdots-panoramic-ingest [--file PATH] [--db DSN] [--dry-run] [--help]
+# usage: zdots-panoramic-ingest [--file PATH] [--db DSN] [--otlp] [--dry-run] [--help]
 # ---
 set -euo pipefail
 
@@ -11,12 +11,13 @@ usage() {
   cat <<'EOF'
 Usage: zdots-panoramic-ingest [options]
 
-Load panoramic.event.v1 JSONL evidence into PostgreSQL (`panoramic` schema)
-via `panoramic ingest-pg`.
+Load panoramic.event.v1 JSONL or OTLP collector trace streams into
+PostgreSQL (`panoramic` schema) via `panoramic ingest-pg`.
 
 Options:
-  -f, --file <path>   JSONL input file (default: PANORAMIC_SINK or ~/.local/state/zdots/panoramic-events.jsonl)
+  -f, --file <path>   Input file (default: PANORAMIC_SINK or ~/.local/state/zdots/panoramic-events.jsonl; with --otlp: ~/.local/state/zsh/panoramic-traces.jsonl)
   -d, --db <dsn>      PostgreSQL DSN or database name (default: ZDOTS_MIGRATION_URL or postgresql:///my)
+      --otlp          Read OTLP ExportTraceServiceRequest JSONL and project via `panoramic ingest-pg -otlp`
       --dry-run       Print generated SQL instead of executing via psql
   -h, --help          Show this help
 EOF
@@ -46,9 +47,18 @@ default_sink() {
   fi
 }
 
+default_otlp_sink() {
+  if [[ -n "${PANORAMIC_OTLP_SINK:-}" ]]; then
+    printf '%s\n' "${PANORAMIC_OTLP_SINK}"
+  else
+    printf '%s/zsh/panoramic-traces.jsonl\n' "${XDG_STATE_HOME:-$HOME/.local/state}"
+  fi
+}
+
 main() {
   local file_arg=""
   local explicit_file=0
+  local otlp_mode=0
   local db_dsn="${PANORAMIC_PG_DSN:-${ZDOTS_MIGRATION_URL:-postgresql:///my}}"
   local dry_run=0
 
@@ -78,6 +88,10 @@ main() {
         db_dsn="${1#*=}"
         shift
         ;;
+      --otlp)
+        otlp_mode=1
+        shift
+        ;;
       --dry-run)
         dry_run=1
         shift
@@ -100,7 +114,11 @@ main() {
   done
 
   if [[ -z "$file_arg" ]]; then
-    file_arg="$(default_sink)"
+    if [[ "$otlp_mode" -eq 1 ]]; then
+      file_arg="$(default_otlp_sink)"
+    else
+      file_arg="$(default_sink)"
+    fi
   fi
 
   if [[ ! -f "$file_arg" ]]; then
@@ -119,6 +137,9 @@ main() {
   }
 
   local -a args=(-db "$db_dsn" -file "$file_arg")
+  if [[ "$otlp_mode" -eq 1 ]]; then
+    args+=(-otlp)
+  fi
   if [[ "$dry_run" -eq 1 ]]; then
     args+=(-dry-run)
   fi

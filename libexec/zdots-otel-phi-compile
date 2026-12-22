@@ -72,10 +72,11 @@ end
 config   = YAML.load_file(base_path)
 registry = YAML.load_file(patterns_path).fetch("patterns")
 
-# ── Work-extension overlay (Z-262) ──────────────────────────────────────────
-# Tenant fragments live OUTSIDE the platform repos, at a fixed conventional
-# path (env-overridable) so launchd/headless compiles find them without a
-# shell environment. Two fragment kinds:
+# ── Extension overlays (Z-262 + local otel.d) ───────────────────────────────
+# Both personal local fragments ($ZDOTS_LOCAL_OTEL_EXT/otel.d/*.yaml, default
+# ~/.config/zdots-local/otel.d/*.yaml) and work fragments ($ZDOTS_WORK_EXT)
+# live outside the public platform repos so launchd compiles find them
+# cleanly. Fragment kinds:
 #   phi-patterns.d/*.yaml — `merge: <name>` deep-merges exempt/probe into a
 #     base rule (exempt is a union — the overlay can only ADD exemptions to a
 #     redact_all_except rule, tightening nothing); entries without `merge:`
@@ -85,6 +86,7 @@ registry = YAML.load_file(patterns_path).fetch("patterns")
 #     connector, and extend: adds new processors, file/debug exporters and
 #     <signal>/<name> pipelines fed from the scrubbed base pipeline (see
 #     apply_extension). Anything else in a fragment is rejected loudly.
+local_ext = ENV["ZDOTS_LOCAL_OTEL_EXT"] || File.join(Dir.home, ".config", "zdots-local")
 work_ext = ENV["ZDOTS_WORK_EXT"] || File.join(Dir.home, ".config", "zdots-work")
 
 Dir.glob(File.join(work_ext, "phi-patterns.d", "*.yaml")).each do |frag_path|
@@ -153,7 +155,10 @@ def apply_extension(config, ext, frag_path)
   end
 end
 
-Dir.glob(File.join(work_ext, "otel.d", "*.yaml")).each do |frag_path|
+otel_fragment_dirs = [File.join(local_ext, "otel.d"), File.join(work_ext, "otel.d")].uniq
+otel_fragments = otel_fragment_dirs.flat_map { |d| Dir.glob(File.join(d, "*.yaml")).sort }
+
+otel_fragments.each do |frag_path|
   frag = YAML.load_file(frag_path) || {}
   (frag.keys - OTEL_FRAGMENT_KEYS).empty? or
     abort("zdots-otel-phi-compile: #{frag_path}: unknown otel fragment keys: #{(frag.keys - OTEL_FRAGMENT_KEYS).join(', ')}")

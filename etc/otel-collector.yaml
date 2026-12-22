@@ -178,7 +178,24 @@ processors:
         value: app
         action: insert
 
+  # Post-scrub Panoramic View edge normalization and high-signal tap filter.
+  transform/panoramic_edge:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["panoramic.cohort"], "operational") where attributes["panoramic.cohort"] == nil and (attributes["panoramic.journey.id"] != nil or attributes["panoramic.boundary.role"] != nil)
+          - set(attributes["panoramic.boundary.role"], "ingress") where attributes["http.route"] != nil and attributes["panoramic.boundary.role"] == nil
+          - set(attributes["panoramic.outcome"], "error") where status.code == STATUS_CODE_ERROR and attributes["panoramic.outcome"] == nil
+
+  filter/panoramic:
+    error_mode: ignore
+    traces:
+      span:
+        - 'not (attributes["panoramic.journey.id"] != nil or attributes["panoramic.boundary.role"] != nil or attributes["panoramic.cohort"] == "control" or status.code == STATUS_CODE_ERROR)'
+
 connectors:
+  forward/panoramic: {}
   # Generate RED metrics (rate, errors, duration) from trace spans
   spanmetrics:
     histogram:
@@ -228,6 +245,12 @@ exporters:
     rotation:
       max_megabytes: 128
       max_backups: 2
+  # Post-scrub OTLP JSONL tap filtered to Panoramic View journeys, boundaries, control probes, and errors.
+  file/panoramic:
+    path: "${env:HOME}/.local/state/zsh/panoramic-traces.jsonl"
+    rotation:
+      max_megabytes: 10
+      max_backups: 3
   # Bare-metal Jaeger v2 downstream (127.0.0.1:14317)
   otlp_grpc/jaeger:
     endpoint: "127.0.0.1:14317"
@@ -245,7 +268,12 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, filter/solidqueue, resourcedetection, batch]
-      exporters: [file, otlp_grpc/jaeger, spanmetrics]
+      exporters: [file, otlp_grpc/jaeger, spanmetrics, forward/panoramic]
+    # Post-scrub Panoramic View tap fed via forward/panoramic after base PHI scrubbing.
+    traces/panoramic:
+      receivers: [forward/panoramic]
+      processors: [transform/panoramic_edge, filter/panoramic, batch]
+      exporters: [file/panoramic]
     # Metrics from apps + host + spanmetrics → rotated local file
     metrics:
       receivers: [otlp, hostmetrics, spanmetrics]
