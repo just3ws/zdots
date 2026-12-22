@@ -45,6 +45,8 @@ require_relative "../lib/zdots/models/methodology"
 require_relative "../lib/zdots/models/session_residue"
 require_relative "../lib/zdots/models/concept"
 require_relative "../lib/zdots/models/source_document"
+require_relative "../lib/zdots/models/operational_feedback"
+require_relative "../lib/zdots/models/recommendation"
 require_relative "../lib/zdots/ingest/okf_adapter"
 require_relative "../lib/zdots/jobs/base"
 require_relative "../lib/zdots/jobs/transcription"
@@ -55,6 +57,7 @@ require_relative "../lib/zdots/jobs/transform"
 require_relative "../lib/zdots/jobs/embed"
 require_relative "../lib/zdots/jobs/docs_sync"
 require_relative "../lib/zdots/jobs/extract_moment"
+require_relative "../lib/zdots/jobs/pattern_analysis"
 
 require "optparse"
 require "json"
@@ -127,6 +130,8 @@ module Zdots
         cmd_concept(args)
       when "sync-history"
         cmd_sync_history(args)
+      when "recommend"
+        cmd_recommend(args)
       when "rekey"
         cmd_rekey(args)
       else
@@ -147,6 +152,11 @@ module Zdots
         opts.on("--type TYPE", "Filter by job type") { |t| @options[:type] = t }
         opts.on("--dry-run", "Scan without writing changes") { @options[:dry_run] = true }
         opts.on("--all", "Ingest full Knowledge Vault") { @options[:all] = true }
+        opts.on("--analyze", "Run pattern analysis before listing recommendations") { @options[:analyze] = true }
+        opts.on("--limit N", Integer, "Limit result count") { |n| @options[:limit] = n }
+        opts.on("--days N", Integer, "Restrict to recent days") { |n| @options[:days] = n }
+        opts.on("--severity S", "Filter severity") { |s| @options[:severity] = s }
+        opts.on("--category C", "Filter category") { |c| @options[:category] = c }
         opts.on("--transcribe", "reprocess: also re-run transcription (not just downstream stages)") { @options[:transcribe] = true }
       end.parse!
     rescue OptionParser::InvalidOption => e
@@ -1221,6 +1231,61 @@ module Zdots
       puts "  unreadable  : #{total_errors}"
 
       exit(total_errors.positive? ? 1 : 0)
+    end
+
+    def cmd_recommend(args)
+      limit = @options[:limit] || 10
+      analyze = @options[:analyze] || false
+      filters = { unacted: !@options[:all] }
+      filters[:days] = @options[:days] if @options[:days]
+      filters[:severity] = @options[:severity] if @options[:severity]
+      filters[:category] = @options[:category] if @options[:category]
+
+      while (arg = args.shift)
+        case arg
+        when "--limit"    then limit = (args.shift || "10").to_i
+        when "--days"     then filters[:days] = (args.shift || "30").to_i
+        when "--severity" then filters[:severity] = args.shift
+        when "--category" then filters[:category] = args.shift
+        when "--analyze"  then analyze = true
+        when "--all"      then filters[:unacted] = false
+        end
+      end
+
+      if analyze
+        job = Struct.new(:id, :payload).new("manual-analyze", {})
+        Zdots::Jobs::PatternAnalysis.new(job).run
+      end
+
+      recs = Zdots::Models::Recommendation.top_recommendations(limit, filters)
+      open_feedback = Zdots::Models::OperationalFeedback.where(status: "open")
+                                                        .order(Sequel.desc(:created_at))
+                                                        .limit(limit)
+                                                        .all
+
+      if @options[:format] == "json"
+        puts JSON.pretty_generate(
+          recommendations: recs.map(&:values),
+          open_feedback_count: Zdots::Models::OperationalFeedback.where(status: "open").count,
+          open_feedback: open_feedback.map(&:values)
+        )
+        return
+      end
+
+      puts "Recommendations (#{recs.length}):"
+      if recs.empty?
+        puts "  (none; pass --analyze after accumulating operational feedback)"
+      else
+        recs.each do |r|
+          puts "  - [#{r.severity || 'medium'}] (#{r.category}) score=#{r.score.round(2)} " \
+               "freq=#{r.frequency}: #{r.recommendation}"
+        end
+      end
+
+      puts "Open feedback (#{open_feedback.length} shown):"
+      open_feedback.each do |f|
+        puts "  - [#{f.severity}] (#{f.report_type}) #{f.title} [reporter=#{f.reporter}]"
+      end
     end
 
     def cmd_status

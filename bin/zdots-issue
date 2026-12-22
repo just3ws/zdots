@@ -30,6 +30,7 @@ TITLE=""
 DESCRIPTION=""
 TRACE_ID="${ZDOTS_TRACE_ID:-}"
 FROM_TRACE=""
+REPORTER="${ZDOTS_AGENT_HARNESS:-${USER:-unknown}}"
 
 _usage() {
   local exit_code="${1:-2}"
@@ -53,6 +54,7 @@ Options:
   --severity LEVEL       Priority: critical, high, medium, low (default: medium)
   --from-trace ID        Link to existing OTEL trace ID
   --title TITLE          Explicit title (otherwise uses first 50 chars of description)
+  --reporter NAME        Identify reporting harness/agent (default: \$ZDOTS_AGENT_HARNESS or \$USER)
 
 What to put in the description:
   - What you were trying to do
@@ -75,6 +77,7 @@ while [[ $# -gt 0 ]]; do
     --severity)  SEVERITY="${2:?--severity requires a value}"; shift 2 ;;
     --from-trace) FROM_TRACE="${2:?--from-trace requires a value}"; TRACE_ID="$FROM_TRACE"; shift 2 ;;
     --title)     TITLE="${2:?--title requires a value}"; shift 2 ;;
+    --reporter)  REPORTER="${2:?--reporter requires a value}"; shift 2 ;;
     --help|-h)   _usage 0 ;;
     --)          shift; DESCRIPTION="$*"; break ;;
     -*)          printf 'zdots-issue: unknown option: %s\n' "$1" >&2; exit 2 ;;
@@ -98,23 +101,21 @@ esac
 # Try to store in database via Ruby helper, fall back to backlog and JSONL
 RUBY_REPORTER="${ZDOTDIR:-$HOME/.config/zsh}/lib/zdots/commands/issue_reporter.rb"
 
-if [[ -x "$RUBY_REPORTER" ]]; then
-  # Call Ruby reporter for database storage
-  ruby -I"${ZDOTDIR:-$HOME/.config/zsh}/lib" -r bundler/setup -r zdots -r zdots/commands/issue_reporter \
-    -e "
+if [[ -r "$RUBY_REPORTER" ]]; then
+  ZDOTS_BIN="${ZDOTDIR:-$HOME/.config/zsh}"
+  "${ZDOTS_BIN}/bin/zdots-ruby" -I"${ZDOTS_BIN}/lib" -r zdots -r zdots/commands/issue_reporter -e '
     opts = {
-      type: '$ISSUE_TYPE',
-      severity: '$SEVERITY',
-      title: '$TITLE',
-      description: '$DESCRIPTION',
-      reporter: '\${USER:-unknown}',
-      trace_id: '${TRACE_ID:-}',
+      type: ARGV[0],
+      severity: ARGV[1],
+      title: ARGV[2],
+      description: ARGV[3],
+      reporter: ARGV[4],
+      trace_id: ARGV[5],
       tags: []
     }
-    reporter = Zdots::Commands::IssueReporter.new(opts)
-    result = reporter.report
-    puts \"Issue stored: \#{result[:status]}\"
-  " 2>/dev/null || true
+    result = Zdots::Commands::IssueReporter.new(opts).report
+    puts "Issue stored: #{result[:status]}"
+  ' -- "$ISSUE_TYPE" "$SEVERITY" "$TITLE" "$DESCRIPTION" "$REPORTER" "${TRACE_ID:-}" 2>/dev/null || true
 fi
 
 # Also file in backlog if available (for backwards compatibility)
@@ -156,21 +157,7 @@ if command -v backlog >/dev/null 2>&1; then
   if [[ -n "$TASK_ID" ]]; then
     RESUME_CMD="ztask start ${TASK_ID}"
 
-    # Best-effort: announce on the bus so a watching session (human or agent)
-    # can pick it up without polling backlog. Never blocks filing — a bus
-    # outage should never mean the ticket didn't get filed.
-    if command -v zdots-ctx >/dev/null 2>&1; then
-      MENTION=""
-      [[ "$SEVERITY" == "critical" || "$SEVERITY" == "high" ]] && MENTION=" @mike"
-      # #ISSUE_TYPE must have whitespace before it (not "(#foo)") or the
-      # extraction lookbehind in Zdots::Bus skips it as mid-word — verified
-      # against a live post, not assumed.
-      zdots-ctx bus-post zdots \
-        "TICKET ${TASK_ID} #${ISSUE_TYPE} severity=${SEVERITY}: ${TITLE}${MENTION}. Resume: ${RESUME_CMD}" \
-        --type TICKET --as zdots-issue >/dev/null 2>&1 || true
-    fi
-
-    printf '\nzdots-issue: filed (%s). The operator will review and resolve.\n' "$TASK_ID"
+    printf '\nzdots-issue: filed (%s). Inspect aggregated feedback with `zdots-ctx recommend`.\n' "$TASK_ID"
     printf 'To work it: %s\n' "$RESUME_CMD"
   fi
 else

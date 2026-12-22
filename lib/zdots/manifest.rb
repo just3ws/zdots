@@ -93,6 +93,13 @@ module Zdots
         name: "ctx_pipeline_events",
         description: "Summarize the structured pipeline event stream (Z-247): per-job_type started/succeeded/failed counts with error classes, plus the last 20 events. Reads the schema-validated JSONL — structural fields only, content-free by contract.",
         mcp: true
+      },
+      {
+        name: "ctx_recommendations",
+        description: "Fetch operational feedback patterns and prioritized recommendations from zdots-ctx recommend.",
+        params: { limit: "integer", days: "integer", analyze: "boolean" },
+        required: [],
+        mcp: true
       }
     ].freeze
 

@@ -96,6 +96,7 @@ Knowledge Layer Interface:
   result <job_id>  Fetch a completed job's structured result (JSON)
   cancel <job_id>  Cancel a pending/failed job (marks it dead; not retried)
   concept <slug> | concept resolve <word>  Look up / manage the concept registry
+  recommend [--analyze] [--limit N] [--days D] [--json]  Query pattern recommendations & open feedback
   vault-doctor [PATH...] [--json|--llm]     Knowledge Layer curation: asset scan + history (Z-192)
   reprocess <source> [--transcribe]  Re-run an ingested source: default re-runs
             cleaned+distilled from the existing transcript (applies current
@@ -465,6 +466,10 @@ cmd_ingest() {
 
 cmd_concept() {
   "${ZDOTDIR}/sbin/zdots-brain" concept "$@"
+}
+
+cmd_recommend() {
+  "${ZDOTDIR}/sbin/zdots-brain" recommend "$@"
 }
 
 cmd_vault_doctor() {
@@ -844,6 +849,7 @@ case "${1:-}" in
   add-lesson)      shift; cmd_add_lesson "$@" ;;
   ingest)          shift; cmd_ingest "$@" ;;
   concept)         shift; cmd_concept "$@" ;;
+  recommend)       shift; cmd_recommend "$@" ;;
   vault-doctor)    shift; cmd_vault_doctor "$@" ;;
   sync-history)    shift; cmd_sync_history "$@" ;;
   enqueue)         shift; cmd_enqueue "$@" ;;

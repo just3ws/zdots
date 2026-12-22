@@ -32,7 +32,7 @@ TOOLS = Zdots::Manifest.mcp_tools.map do |t|
     inputSchema: {
       type: "object",
       properties: (t[:params] || {}).each_with_object({}) { |(k, v), h| h[k] = { type: v == "json" ? "string" : v } },
-      required: (t[:params] || {}).keys
+      required: t.key?(:required) ? t[:required] : (t[:params] || {}).keys
     }
   }
 end.freeze
@@ -146,6 +146,19 @@ def tool_ctx_pipeline_events(_args)
   JSON.pretty_generate({ summary: summary, recent: events.last(20) })
 end
 
+def tool_ctx_recommendations(args)
+  cmd_args = ["recommend", "--json"]
+  cmd_args << "--analyze" if args["analyze"]
+  if args["limit"]
+    cmd_args += ["--limit", args["limit"].to_i.to_s]
+  end
+  if args["days"]
+    cmd_args += ["--days", args["days"].to_i.to_s]
+  end
+  res = run_ctx(*cmd_args)
+  res[:exit_code] == 0 ? res[:stdout] : "Error fetching recommendations: #{res[:stderr]}"
+end
+
 # ---------------------------------------------------------------------------
 # Dispatch
 # ---------------------------------------------------------------------------
@@ -174,6 +187,7 @@ def call_tool(name, args)
   when "ctx_enqueue"         then tool_ctx_enqueue(args)
   when "ctx_jobs"            then tool_ctx_jobs(args)
   when "ctx_pipeline_events" then tool_ctx_pipeline_events(args)
+  when "ctx_recommendations" then tool_ctx_recommendations(args)
   when "living_docs"         then tool_ctx_living_docs(args)
   else raise "Unknown tool: #{name}"
   end

@@ -19,19 +19,17 @@ Types: `error` (default), `request`, `friction`. Severity: `critical`, `high`, `
 
 `zdots-issue` auto-attaches `agent-reported` + type label and the current `ZDOTS_TRACE_ID`.
 
-## Resuming a filed ticket
+## Resuming and inspecting filed tickets
 
-`zdots-issue` prints the exact resume command and posts a `TICKET` announcement
-(with a `#<type>` tag) to the `zdots` bus channel — think of it as the
-"ready to work" signal in a ticketing system, without auto-spawning anything:
+`zdots-issue` creates a `Z-NNN` ticket in `backlog/`, records a row in `operational_feedback` (attributed via `--reporter` or `ZDOTS_AGENT_HARNESS`), and prints the exact resume command:
 
 ```bash
-zdots-ctx bus-read zdots --tag request --as mike   # see open tickets by type
-ztask start Z-NNN                                   # resume the one you want
+zdots-ctx recommend          # inspect open feedback and pattern recommendations
+backlog task list            # list open tasks
+ztask start Z-NNN            # resume the one you want
 ```
 
-The bus post is best-effort (a bus outage never blocks filing) and posts as
-the dedicated `zdots-issue` bus identity, not the reporting agent's own.
+(`zdots-bus` and `zdots-ctx bus-*` were retired in commit `1eca3643`.)
 
 ## Fetching a ticket
 

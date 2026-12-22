@@ -29,7 +29,7 @@ CANONICAL_SKILLS=(
 # panoramic-view: the repos that produce or read Panoramic evidence.
 scoped_skills_for() {
   case "$(basename "$1")" in
-    media-pipeline|ztranscribe|game) printf '%s\n' panoramic-view ;;
+    media-pipeline|ztranscribe|game|just3ws.github.io) printf '%s\n' panoramic-view ;;
   esac
 }
 DEFAULT_REPOS=(
