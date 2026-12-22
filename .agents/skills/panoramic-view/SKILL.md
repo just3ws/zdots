@@ -81,17 +81,17 @@ Any agent acting as **Pavel** across Antigravity (`agy`), Codex CLI (`codex`), C
 
 When working with the human operator to map an unfamiliar or evolving discrete workflow in any codebase (full guide: `docs/agent-sensemaking-guide.md` in `panoramicviewlabs/spec`):
 
-1. **Run the Three-Account Sensemaking Loop:**
+1. **Run the Three-Account Sensemaking Loop (Conversation + Groma + Graphify):**
    - Capture the human's understanding first (actor goal, expected flow, suspected blind spots, explicit unknowns).
-   - Inspect the discrete implemented path (`file:line`, routes, queues, DB state transitions, schemas) and runtime evidence (OTLP traces, logs, `v_boundary_pairs`).
+   - Interrogate structural topology before raw browsing: check `groma` (`groma scan --plain`, `groma find`, `groma lint --plain`, `groma draft`/`add flow`) for C4/Conway ownership seams and `graphify` (`graphify query "<q>" --dfs`, `graphify path "<Ingress>" "<Egress>"`, `graphify affected "<Node>"`, `graphify explain "<Node>"`) for AST `EXTRACTED` vs `INFERRED` paths, then pair with runtime OTLP traces (`panoramic otel-project`, `v_boundary_pairs`).
    - Surface every delta between belief, code, and runtime as a concrete candidate rather than abstract guesses.
 2. **Instrument the Shared State-Transition Seam:**
-   - Derive candidate `ingress`, `egress`, and interrupt/`error` points (`gate.disposition` `held|deferred|rejected|failed`) tied to real code locations.
-   - Anchor on the shared seam where a state change commits AND acts as `ingress` into the next state, propagating `journey_id`, `run_id`, and `correlation_id` across that transition so intermediate failures cannot vanish between states.
+   - Derive candidate `ingress`, `egress`, and interrupt/`error` points (`gate.disposition` `held|deferred|rejected|failed`, plus timeout sweepers) tied to real code locations.
+   - Anchor on the shared seam where a state change commits AND acts as `ingress` into the next state (emitting only after transactional commit succeeds), propagating `journey_id`, `run_id`, and `correlation_id` across that transition so intermediate failures cannot vanish between states.
 3. **Preserve 1:1 `pair_id` Coupling Across Distributed Paths:**
    - A workflow may have multiple ingresses and multiple egresses serving one business goal (`journey_id`), and egress decisions may be distributed.
    - Still aim for **one `ingress` paired to one resolved `egress` (or interrupt/`error`) per `boundary_pair_id`** so `panoramic.v_boundary_pairs` cleanly evaluates `is_closed`.
-   - For genuine fan-out/fan-in distributed decisions, keep one outer `1:1` `pair_id` around the goal and spawn nested child runs (`parent_run_id`, shared `correlation_id`, child `pair_id` per distributed branch).
+   - For genuine fan-out/fan-in distributed decisions, keep one outer `1:1` `pair_id` around the goal and spawn nested child runs (`parent_run_id`, shared `correlation_id`, child `pair_id` per branch), using **OTel Span Links** for `N:1` quorum/batch joins.
 4. **Correlate Recommendations to Production Reality:**
    - Express proposed candidates as `panoramic.catalog.v1` entries (`lifecycle: "candidate"`) anchored to verified `path:start_line..end_line` and checked with `panoramic verify catalog`, verified for state invariants with `panoramic verify z3`, tested with stock OTLP + `panoramic otel-project`, and recorded in `zdots-ctx` / `zdots-issue` / handoffs.
 
