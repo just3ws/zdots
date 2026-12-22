@@ -16,6 +16,12 @@ method: "The Technique" {
     style.stroke: "#b45309"
     tooltip: "System-cartography investigation method across code, runtime, topology, and proofs"
   }
+  pvl: "Panoramic View Labs (panoramicviewlabs)\nOpen Semconv, JSON Schemas, CLI & SDKs\npanoramicviewlabs.github.io" {
+    style.fill: "#fffdf8"
+    style.stroke: "#b45309"
+    tooltip: "Centralized open contracts and thin multi-language adapters (spec, Go, TS, Ruby, Python, PG)"
+  }
+  pv -> pvl: "Formalized In"
 }
 
 platform: "Core Platform (3 Repos · Astronomicon 0936026.M3)" {
@@ -88,6 +94,10 @@ terrains: "Downstream Systems & Proof Terrains" {
 }
 
 method.pv -> platform.pavel: "Applied By"
+method.pvl -> platform.zdots: "panoramic CLI + event.v1"
+method.pvl -> terrains.ztranscribe: "panoramic verify diagrams"
+method.pvl -> terrains.mp: "panoramic_view gem + verify z3"
+method.pvl -> terrains.pd: "@panoramicviewlabs/core + panoramic-go"
 platform.zdots -> vault.my: "Sanitized Seam Only" {
   style.stroke-dash: 4
 }

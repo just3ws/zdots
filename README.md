@@ -73,8 +73,11 @@ Panoramic View is the permanent cartography for instrumented workflow runs,
 including normal operations and its synthetic control tracer. It preserves
 work-item journeys, per-execution identity, asynchronous correlation, route and
 offramp outcomes, and latency between checkpoints. See the
-[Panoramic View agent guidance](.agents/skills/panoramic-view/SKILL.md) and the
-[Panoramic CLI documentation](docs/tooling.md).
+[Panoramic View agent guidance](.agents/skills/panoramic-view/SKILL.md), the
+[Panoramic CLI documentation](docs/tooling.md), and the centralized open
+contracts and multi-language SDKs at
+[Panoramic View Labs](https://panoramicviewlabs.github.io/)
+([`github.com/panoramicviewlabs/spec`](https://github.com/panoramicviewlabs/spec)).
 
 ```bash
 mp panoramic runs 20
