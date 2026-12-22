@@ -60,7 +60,7 @@ assert ev1['checkpoint_id'] == 'ingest.stage.cleaned'
 assert ev1['timing']['duration_ms'] == 12.5
 assert ev2['checkpoint_id'] == 'ingest.stage.distilled'
 assert ev2['error_code'] == 'RuntimeError'
-schema_path = os.path.expanduser('~/github.com/Panoramic-View-Labs/spec/schemas/panoramic.event.v1.schema.json')
+schema_path = os.path.expanduser('~/github.com/panoramicviewlabs/spec/schemas/panoramic.event.v1.schema.json')
 if os.path.exists(schema_path):
     import jsonschema
     schema = json.load(open(schema_path))

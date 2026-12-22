@@ -100,15 +100,15 @@ gates, and runs nest under the gate that made them.
 - The concept is shared. Each machine's gate files and run records stay on that
   machine.
 
-## Open Contracts & Toolchain (`Panoramic-View-Labs`)
+## Open Contracts & Toolchain (`panoramicviewlabs`)
 
 Panoramic View concepts are centralized as open, OTel-aligned contracts first
 and thin language bindings second under
-`https://github.com/Panoramic-View-Labs`:
+`https://github.com/panoramicviewlabs`:
 
-- **`spec`**: Canonical semantic conventions (`semconv/panoramic.yaml`), Draft 2020-12 JSON Schemas (`event.v1`, `catalog.v1`, `proof.v1`, `gate.v1`), codegen (`scripts/generate.py`), and validators.
+- **`spec`**: Canonical semantic conventions (`semconv/panoramic.yaml`), Draft 2020-12 JSON Schemas (`event.v1`, `catalog.v1`, `proof.v1`, `gate.v1`, `slo.v1`), codegen (`scripts/generate.py`), and validators.
 - **`panoramic` CLI (`panoramic-go`, `~/.local/bin/panoramic`)**: Shared Go CLI and SDK for `emit`, `gates stamp`, `ingest-pg`, `verify z3|diagrams|catalog`, and `env` propagation, plus `shell/panoramic.sh`.
-- **Language packages**: `@panoramic-view/core` (`panoramic-ts`), `panoramic_view` (`panoramic-rb`), `panoramic-view` (`panoramic-py`), and `panoramic-pg` append-only SQL views/triggers.
+- **Language packages**: `@panoramicviewlabs/core` (`panoramic-ts`), `panoramic_view` (`panoramic-rb`), `panoramic-view` (`panoramic-py`), and `panoramic-pg` append-only SQL views/triggers.
 
 All implementations emit the same `panoramic.*` context/attributes alongside
 native OpenTelemetry traces and stdlib primitives.
