@@ -651,7 +651,7 @@ module Zdots
       end
 
       def publish_clips
-        publisher_cmd = File.join(Zdots::ZDOTDIR, "bin", "zdots-publish")
+        publisher_cmd = File.join(Zdots::ZDOTDIR, "libexec", "zdots-publish")
         out, status = Zdots.run_bounded(publisher_cmd, @mid, timeout: RECIPE_TIMEOUT)
         warn out unless out.strip.empty?
         raise "zdots-publish failed (exit #{status.exitstatus})" unless status.success?

@@ -43,7 +43,7 @@ module Zdots
       attr_reader source_snapshot: Hash[String, untyped]
       attr_reader panoramic_meta: Hash[String, String]
 
-      def job_payload: (media_source_id: Integer) -> job_payload_hash
+      def job_payload: (media_source_id: String) -> job_payload_hash
     end
   end
 

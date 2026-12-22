@@ -4,6 +4,8 @@ module Zdots
   module Contracts
     class Error < StandardError; end
 
+    MEDIA_SOURCE_ID_PATTERN = /\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i
+
     # Immutable, validated contract for the cross-repo media ingestion seam
     # (media-pipeline / bin/zdots-ingest-media -> sbin/zdots-brain ingest-media).
     IngestMediaPayload = Data.define(
@@ -99,7 +101,9 @@ module Zdots
       end
 
       def job_payload(media_source_id:)
-        raise Error, "media_source_id must be a positive Integer" unless media_source_id.is_a?(Integer) && media_source_id.positive?
+        unless media_source_id.is_a?(String) && MEDIA_SOURCE_ID_PATTERN.match?(media_source_id)
+          raise Error, "media_source_id must be a UUID"
+        end
 
         out = { "media_source_id" => media_source_id, "profile" => profile }.merge(panoramic_meta)
         out["num_speakers"] = num_speakers if num_speakers

@@ -9,9 +9,15 @@ canonical: true
 
 Zdots is a modular, high-performance Zsh configuration ("Observable Control Plane").
 
-<!-- CURRENT FOCUS — 2026-11-28 UTC
+<!-- CURRENT FOCUS — 2026-12-18 UTC
      Exact task status: Git + Backlog. Session details:
-     ~/.config/adots/handoffs/2026-11-28-3.md (local-only). Update before close.
+     ~/.config/adots/handoffs/2026-12-18.md (local-only). Update before close.
+
+  Cross-repo media ingest recovery (2026-12-18): `MediaSource.id` is a UUID,
+  so `IngestMediaPayload#job_payload` now validates and carries UUID strings.
+  The zdots worker's clip-publisher path now points to `libexec/zdots-publish`.
+  Regression specs cover both contracts. Asset #660's retried canonical ingest
+  completed all stages, including `published`; the worker is healthy.
 
   Platform baseline: Astronomicon epoch 0936026.M3 is stamped across the
   versioned surfaces (zdots, adots, vdots, ztranscribe, media-pipeline,

@@ -37,13 +37,26 @@ RSpec.describe "Zdots RBS Runtime Contracts" do
       expect(contract.panoramic_meta["parent_span_id"]).to eq("00f067aa0ba902b7")
       expect(contract.panoramic_meta["panoramic_run_id"]).to eq("run-123")
 
-      job_hash = contract.job_payload(media_source_id: 42)
+      media_source_id = "0019f17a-a5be-41ac-b67b-7bd75350e454"
+      job_hash = contract.job_payload(media_source_id: media_source_id)
       expect(job_hash).to include(
-        "media_source_id" => 42,
+        "media_source_id" => media_source_id,
         "profile" => "standard",
         "num_speakers" => 2,
         "panoramic_run_id" => "run-123"
       )
+    end
+
+    it "rejects media source IDs that are not UUIDs" do
+      contract = described_class.from_hash(valid_raw, env: {})
+
+      expect do
+        contract.job_payload(media_source_id: 42)
+      end.to raise_error(Zdots::Contracts::Error, /media_source_id must be a UUID/)
+
+      expect do
+        contract.job_payload(media_source_id: "not-a-uuid")
+      end.to raise_error(Zdots::Contracts::Error, /media_source_id must be a UUID/)
     end
 
     it "rejects missing source_uri, unknown whisper profiles, and invalid speaker counts" do
