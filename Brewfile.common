@@ -207,6 +207,7 @@ brew "zsh-history-substring-search" # Zsh port of Fish shell's history search
 brew "zsh-syntax-highlighting" # Fish shell like syntax highlighting for zsh
 brew "zsh-vi-mode" # Better and friendly vi(vim) mode plugin for ZSH
 brew "zsh-you-should-use" # ZSH plugin that reminds you to use existing aliases for commands you just typed
+brew "zshireki" # Inline Zsh history search widget replacing Ctrl+R; installed to try, not sourced by conf.d yet
 brew "dust"         # better du — fast, tree-structured disk usage
 brew "git-cliff"    # CHANGELOG generation from conventional commits
 brew "lazydocker"   # Docker TUI — companion to lazygit
