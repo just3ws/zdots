@@ -9,6 +9,7 @@ require_relative "../models/job"
 require "open3"
 require "digest"
 require "fileutils"
+require "json"
 
 module Zdots
   module Jobs
@@ -94,17 +95,87 @@ module Zdots
         )
       end
 
-      # Stitch the window transcripts in order, overlap-deduped, into one file.
+      # Stitch the window transcripts in order, overlap-deduped, into paragraph-broken
+      # text AND a matching shifted .stitched.vtt when chunk JSON cues are present.
       def self.stitch(mid, panoramic_run_id: nil)
         src  = Models::MediaSource[mid]
         rows = Models::PipelineRun.where(media_source_id: mid, stage: "raw", panoramic_run_id: panoramic_run_id)
                                   .exclude(chunk_index: nil).order(:chunk_index).all
         merged = rows.map { |r| File.read(r.artifact_path).strip }
                      .reduce("") { |acc, t| acc.empty? ? t : splice(acc, t) }
+        formatted = paragraphize_transcript(merged)
         out = File.join(IngestMedia::RETENTION_ROOT, mid.to_s, "#{src.source_id}.stitched.txt")
         FileUtils.mkdir_p(File.dirname(out))
-        File.write(out, merged)
+        File.write(out, formatted)
+        write_stitched_vtt(rows, out.sub(/\.txt\z/, ".vtt"))
         out
+      end
+
+      def self.paragraphize_transcript(text, target_chars: 900)
+        return text if text.include?("\n\n")
+
+        chunks = []
+        cur = +""
+        text.split(/(?<=[.!?])\s+/).each do |sentence|
+          s = sentence.strip
+          next if s.empty?
+
+          if !cur.empty? && cur.length + s.length + 1 > target_chars
+            chunks << cur.strip
+            cur = s.dup
+          else
+            cur = cur.empty? ? s.dup : "#{cur} #{s}"
+          end
+        end
+        chunks << cur.strip unless cur.empty?
+        chunks.join("\n\n")
+      end
+
+      def self.write_stitched_vtt(rows, vtt_path)
+        step = IngestMedia::CHUNK_WINDOW_SEC - IngestMedia::CHUNK_OVERLAP_SEC
+        overlap = IngestMedia::CHUNK_OVERLAP_SEC
+        cues = ["WEBVTT", ""]
+        any_cue = false
+
+        rows.each do |r|
+          next unless r.artifact_path
+
+          json_path = r.artifact_path.sub(/\.txt\z/, ".json")
+          next unless File.file?(json_path)
+
+          data = JSON.parse(File.read(json_path))
+          offset = r.chunk_index.to_i * step
+          Array(data["transcription"]).each do |seg|
+            ts_from = parse_whisper_ts(seg.dig("timestamps", "from"))
+            ts_to = parse_whisper_ts(seg.dig("timestamps", "to"))
+            next unless ts_from && ts_to
+            next if r.chunk_index.to_i.positive? && ts_from < overlap
+
+            text = seg["text"].to_s.strip
+            next if text.empty?
+
+            any_cue = true
+            cues << "#{format_vtt_ts(offset + ts_from)} --> #{format_vtt_ts(offset + ts_to)}"
+            cues << text
+            cues << ""
+          end
+        end
+
+        File.write(vtt_path, cues.join("\n")) if any_cue
+      rescue StandardError
+        nil
+      end
+
+      def self.parse_whisper_ts(raw)
+        return nil unless raw.is_a?(String) && (m = raw.match(/\A(\d+):(\d+):(\d+)[,.](\d+)\z/))
+
+        (m[1].to_i * 3600) + (m[2].to_i * 60) + m[3].to_i + (m[4].to_i / 1000.0)
+      end
+
+      def self.format_vtt_ts(total_sec)
+        ms = ((total_sec % 1.0) * 1000).round
+        secs = total_sec.to_i
+        format("%02d:%02d:%02d.%03d", secs / 3600, (secs % 3600) / 60, secs % 60, ms)
       end
 
       # Normalize a word for seam comparison: casing and surrounding punctuation

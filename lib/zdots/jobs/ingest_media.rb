@@ -227,11 +227,16 @@ module Zdots
       # (> CHUNK_THRESHOLD_SEC) fan out and return :pending — TranscribeChunk
       # stitches and re-enqueues this job to finish cleaned/distilled.
       def ensure_raw
+        pan_id = @panoramic_context&.fetch("panoramic_run_id", nil)
         summary = Models::PipelineRun.first(
           media_source_id: @mid, stage: "raw", chunk_index: nil,
-          panoramic_run_id: @panoramic_context&.fetch("panoramic_run_id", nil)
+          panoramic_run_id: pan_id
         )
-        return summary.artifact_path if summary&.status == "done"
+        if summary&.status == "done" && summary.artifact_path && File.file?(summary.artifact_path)
+          return summary.artifact_path
+        end
+
+        summary&.delete
 
         dur = @src.duration_sec.to_i
         return plan_chunks(dur) if dur > CHUNK_THRESHOLD_SEC
@@ -246,10 +251,14 @@ module Zdots
         step = CHUNK_WINDOW_SEC - CHUNK_OVERLAP_SEC
         n    = [((dur - CHUNK_OVERLAP_SEC).to_f / step).ceil, 1].max
         pending = 0
+        pan_id = @panoramic_context&.fetch("panoramic_run_id", nil)
         (0...n).each do |i|
-          next if upsert_run(@mid, "raw", chunk_index: i,
-                                          panoramic_run_id: @panoramic_context&.fetch("panoramic_run_id", nil)).status == "done"
+          chunk_pr = upsert_run(@mid, "raw", chunk_index: i, panoramic_run_id: pan_id)
+          if chunk_pr.status == "done" && chunk_pr.artifact_path && File.file?(chunk_pr.artifact_path)
+            next
+          end
 
+          chunk_pr.update(status: "pending", error_message: nil) unless chunk_pr.status == "pending"
           enqueue_chunk(i, offset: i * step, n: n, wav: wav)
           pending += 1
         end
@@ -501,8 +510,28 @@ module Zdots
         source = timestamped_transcript(raw_path)
         out = raw_path.sub(/\.txt\z/, ".distilled.md")
         briefing, model = distill_briefing(source)
+        validate_distilled_briefing!(briefing, source)
         File.write(out, briefing)
         { path: out, params: { "model" => model, "input_chars" => source.length } }
+      end
+
+      def validate_distilled_briefing!(briefing, source)
+        text = briefing.to_s.strip
+        raise "distill produced empty output" if text.empty?
+
+        max_bytes = [source.bytesize, 16_384].max
+        if text.bytesize > max_bytes
+          raise "distill output runaway (#{text.bytesize}B > #{max_bytes}B cap)"
+        end
+
+        counts = Hash.new(0)
+        text.each_line do |line|
+          norm = line.sub(/\A[\s\d.*•\-:\[\]]+/, "").strip.downcase
+          next if norm.length < 25
+
+          counts[norm] += 1
+          raise "distill output repetition loop (#{counts[norm]}x #{norm[0, 60]})" if counts[norm] >= 3
+        end
       end
 
       # Local distill runs one transcript window through bin/ai-query. Tighter
@@ -527,6 +556,9 @@ module Zdots
         cleaned = raw_path.sub(/\.txt\z/, ".cleaned.txt")
         text = File.read(File.exist?(cleaned) ? cleaned : raw_path)
         paragraphs = text.split(/\n\n+/).map(&:strip).reject(&:empty?)
+        if paragraphs.size <= 1 && text.bytesize > 4000
+          paragraphs = chunk_prose_paragraphs(text, target_chars: 1400)
+        end
 
         # Idempotency: remove stale chunks so reprocess doesn't duplicate
         deleted = Zdots.db[:knowledge_chunks].where(media_source_id: @mid).delete
@@ -643,9 +675,28 @@ module Zdots
         windows
       end
 
+      def chunk_prose_paragraphs(text, target_chars: 1400)
+        chunks = []
+        cur = +""
+        text.split(/(?<=[.!?])\s+/).each do |sentence|
+          s = sentence.strip
+          next if s.empty?
+
+          if !cur.empty? && cur.length + s.length + 1 > target_chars
+            chunks << cur.strip
+            cur = s.dup
+          else
+            cur = cur.empty? ? s.dup : "#{cur} #{s}"
+          end
+        end
+        chunks << cur.strip unless cur.empty?
+        chunks
+      end
+
       def distill_call(task, input)
         ai_query = File.join(Zdots::ZDOTDIR, "bin", "ai-query")
-        out, status = Zdots.run_bounded(ai_query, "--timeout", DISTILL_LOCAL_TIMEOUT.to_s, task, stdin_data: input, timeout: DISTILL_LOCAL_TIMEOUT)
+        env = { "AIQ_MAX_TOKENS" => ENV.fetch("ZDOTS_DISTILL_MAX_TOKENS", "1024") }
+        out, status = Zdots.run_bounded(env, ai_query, "--timeout", DISTILL_LOCAL_TIMEOUT.to_s, task, stdin_data: input, timeout: DISTILL_LOCAL_TIMEOUT)
         raise "ai-query failed (exit #{status.exitstatus})" unless status.success?
 
         # Open3 tags subprocess output with the process default_external, which is
