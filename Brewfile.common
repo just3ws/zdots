@@ -99,6 +99,7 @@ brew "jless" # Command-line pager for JSON data
 brew "jq" # Lightweight and flexible command-line JSON processor
 brew "k6" # Modern load testing tool, using Go and JavaScript
 brew "lazygit" # Simple terminal UI for git commands
+brew "lefthook" # Fast, polyglot Git hooks manager
 brew "litecli"      # SQLite REPL with autocomplete — explore command_runs analytics DB
 brew "llama.cpp" # LLM inference in C/C++
 brew "lnav" # Curses-based tool for viewing and analyzing log files
@@ -176,6 +177,7 @@ brew "tree" # Display directories as trees (with optional color/HTML output)
 brew "tree-sitter-cli" # Parser generator tool
 brew "trivy" # Vulnerability scanner for container images, file systems, and Git repos
 brew "trufflehog" # Find and verify credentials
+brew "typos-cli" # Source code spell checker
 brew "typst" # Modern markup-based typesetting system for formal specs & PDF monographs
 brew "universal-ctags" # Maintained ctags implementation
 brew "uv" # Extremely fast Python package installer and resolver, written in Rust
