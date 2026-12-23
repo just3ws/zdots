@@ -115,3 +115,45 @@ JSON
   [ "$status" -eq 0 ]
   [[ "$output" == *"stitched-vtt-ok"* ]]
 }
+
+@test "IngestMedia#enqueue_chunk updates payload on fingerprint conflict" {
+  run ruby -I "$REPO_ROOT/lib" -e '
+    require "zdots"
+    require "zdots/jobs/ingest_media"
+
+    captured_conflict_opts = nil
+    captured_insert_row = nil
+
+    fake_ds = Object.new
+    fake_ds.define_singleton_method(:insert_conflict) do |**opts|
+      captured_conflict_opts = opts
+      inserter = Object.new
+      inserter.define_singleton_method(:insert) { |**row| captured_insert_row = row }
+      inserter
+    end
+
+    Zdots::Models::Job.define_singleton_method(:dataset) { fake_ds }
+    Sequel.define_singleton_method(:pg_jsonb) { |h| { wrapped: h } } unless Sequel.respond_to?(:pg_jsonb)
+
+    job = Zdots::Jobs::IngestMedia.allocate
+    job.instance_variable_set(:@mid, "11111111-2222-4333-8444-555555555555")
+    job.instance_variable_set(:@profile, "standard")
+    job.instance_variable_set(:@panoramic_context, {
+      "panoramic_workflow_id" => "wf-fresh-999",
+      "panoramic_flow_id" => "flow-fresh-123"
+    })
+
+    job.send(:enqueue_chunk, 0, offset: 0, n: 2, wav: "/tmp/test.wav")
+
+    upd = captured_conflict_opts.fetch(:update)
+    raise "expected :payload in insert_conflict update hash" unless upd.key?(:payload)
+    raise "expected identical payload object in update and insert" unless upd[:payload] == captured_insert_row[:payload]
+    unwrapped = upd[:payload].respond_to?(:to_h) ? upd[:payload].to_h : upd[:payload]
+    body = unwrapped[:wrapped] || unwrapped
+    raise "missing refreshed panoramic_workflow_id" unless body["panoramic_workflow_id"] == "wf-fresh-999"
+    raise "missing refreshed panoramic_flow_id" unless body["panoramic_flow_id"] == "flow-fresh-123"
+    puts "enqueue-chunk-conflict-payload-ok"
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"enqueue-chunk-conflict-payload-ok"* ]]
+}
