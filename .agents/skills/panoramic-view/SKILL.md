@@ -1,6 +1,14 @@
 ---
 name: panoramic-view
 description: Inspect, compare, and calibrate durable Panoramic View workflow evidence, operate the Pavel specialist role across harnesses (Antigravity, Codex, Claude Code, Gemini CLI, Oh-My-Pi), and keep operational feedback aligned without starting processing workers or mixing control runs into operational measurements.
+license: Apache-2.0
+compatibility: Works with Antigravity, Claude Code, OpenAI Codex CLI, Gemini CLI, Oh-My-Pi, and standard OpenTelemetry toolchains.
+metadata:
+  author: Mike Hall <mike@just3ws.com>
+  version: "0.1.0"
+  repository: https://github.com/panoramicviewlabs/spec
+  homepage: https://panoramicviewlabs.github.io/sensemaking/
+  tags: observability,opentelemetry,agent-skills,pavel,causal-tracing,z3
 ---
 
 # Panoramic View (and Pavel Role Contract)
