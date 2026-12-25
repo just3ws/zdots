@@ -1,12 +1,12 @@
 ---
+labels:
+  - phi
+  - security
+  - policy
 id: doc-002
 title: PHI Safety Policy
 type: specification
 created_date: '2026-05-23 00:33'
-tags:
-  - phi
-  - security
-  - policy
 ---
 # PHI Safety Policy
 

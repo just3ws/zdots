@@ -1,14 +1,14 @@
 ---
+labels:
+  - dependency-analysis
+  - planning
+  - waves
+  - leverage
 id: doc-003
 title: Backlog Dependency Graph & Leverage Waves
 type: guide
 created_date: '2026-06-14 18:40'
 updated_date: '2026-06-14 23:37'
-tags:
-  - dependency-analysis
-  - planning
-  - waves
-  - leverage
 ---
 # Backlog Dependency Graph & Leverage Waves
 
