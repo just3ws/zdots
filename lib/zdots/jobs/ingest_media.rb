@@ -46,6 +46,7 @@ module Zdots
           timeline: {
             type: "array",
             minItems: 1,
+            maxItems: 10,
             items: {
               type: "object",
               additionalProperties: false,
@@ -54,9 +55,9 @@ module Zdots
                 start_sec: { type: "integer", minimum: 0 },
                 end_sec: { type: "integer", minimum: 1 },
                 kind: { type: "string", enum: %w[clip chapter highlight] },
-                title: { type: "string", minLength: 1 },
-                reason: { type: "string", minLength: 1 },
-                quote: { type: "string" }
+                title: { type: "string", minLength: 1, maxLength: 120 },
+                reason: { type: "string", minLength: 1, maxLength: 240 },
+                quote: { type: "string", maxLength: 280 }
               }
             }
           }
@@ -661,24 +662,27 @@ module Zdots
       end
 
       def timeline_llm(source)
-        extra_env = { "AIQ_JSON_SCHEMA" => JSON.generate(TIMELINE_JSON_SCHEMA) }
+        extra_env = {
+          "AIQ_JSON_SCHEMA" => JSON.generate(TIMELINE_JSON_SCHEMA),
+          "AIQ_MAX_TOKENS" => ENV.fetch("ZDOTS_TIMELINE_MAX_TOKENS", "2048")
+        }
         [ai_distill(source, TIMELINE_TASK, TIMELINE_MAP_TASK, TIMELINE_REDUCE_TASK, extra_env: extra_env), "local"]
       end
 
       TIMELINE_TASK =
-        "Extract a curated timeline of moments from this transcript. " \
-        "Output MUST be strict JSON in this exact format: " \
+        "Extract a curated timeline of up to 8 key moments from this transcript. " \
+        "Keep title, reason, and quote concise. Output MUST be strict JSON in this exact format: " \
         '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
 
       TIMELINE_MAP_TASK =
-        "Extract a curated timeline of moments from this transcript SEGMENT. " \
-        "Output MUST be strict JSON in this exact format: " \
+        "Extract a curated timeline of up to 5 key moments from this transcript SEGMENT. " \
+        "Keep title, reason, and quote concise. Output MUST be strict JSON in this exact format: " \
         '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
 
       TIMELINE_REDUCE_TASK =
         "Below are timeline JSON snippets extracted from consecutive segments of ONE transcript. " \
-        "Merge them into a single timeline JSON. " \
-        "Output MUST be strict JSON in this exact format: " \
+        "Merge them into a single curated timeline JSON of up to 8 moments in chronological order. " \
+        "Keep title, reason, and quote concise. Output MUST be strict JSON in this exact format: " \
         '{ "timeline": [ { "start_sec": 12, "end_sec": 45, "kind": "clip", "title": "...", "reason": "...", "quote": "..." } ] }'
 
       def distill_briefing(source)
