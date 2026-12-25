@@ -157,3 +157,78 @@ JSON
   [ "$status" -eq 0 ]
   [[ "$output" == *"enqueue-chunk-conflict-payload-ok"* ]]
 }
+
+@test "IngestMedia#validate_timeline! enforces schema, valid bounds, and rejects duplicates" {
+  run ruby -I "$REPO_ROOT/lib" -e '
+    require "zdots"
+    require "zdots/jobs/ingest_media"
+
+    job = Zdots::Jobs::IngestMedia.allocate
+    job.instance_variable_set(:@src, Struct.new(:duration_sec).new(740))
+
+    good_json = JSON.generate({
+      "timeline" => [
+        { "start_sec" => 0, "end_sec" => 36, "kind" => "clip", "title" => "Hook & Ambition", "reason" => "Opens with 10x standard.", "quote" => "Ask for 10x better." },
+        { "start_sec" => 211, "end_sec" => 245, "kind" => "clip", "title" => "Rival Verification", "reason" => "Hostile judge across families.", "quote" => "Never let a model grade itself." }
+      ]
+    })
+    parsed = job.send(:validate_timeline!, good_json)
+    raise "expected 2 clips" unless parsed.fetch("timeline").size == 2
+
+    cases = {
+      "malformed json" => "{not valid json",
+      "empty array" => JSON.generate({ "timeline" => [] }),
+      "bad bounds" => JSON.generate({ "timeline" => [{ "start_sec" => 45, "end_sec" => 12, "kind" => "clip", "title" => "Backwards" }] }),
+      "duplicate insight" => JSON.generate({ "timeline" => [
+        { "start_sec" => 0, "end_sec" => 12, "kind" => "clip", "title" => "Lauren Workflow", "reason" => "Same", "quote" => "Your prompts should feel a little delusional." },
+        { "start_sec" => 12, "end_sec" => 45, "kind" => "clip", "title" => "Lauren Workflow", "reason" => "Same", "quote" => "Your prompts should feel a little delusional." }
+      ] }),
+      "exceeds duration" => JSON.generate({ "timeline" => [{ "start_sec" => 700, "end_sec" => 999, "kind" => "clip", "title" => "Past end" }] })
+    }
+    cases.each do |label, payload|
+      failed = false
+      begin
+        job.send(:validate_timeline!, payload)
+      rescue RuntimeError
+        failed = true
+      end
+      raise "expected rejection for #{label}" unless failed
+    end
+    puts "timeline-validator-ok"
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"timeline-validator-ok"* ]]
+}
+
+@test "IngestMedia#extract_timeline passes AIQ_JSON_SCHEMA and writes canonical validated JSON" {
+  local tmp_dir="$BATS_TEST_TMPDIR/timeline"
+  mkdir -p "$tmp_dir"
+  local raw="$tmp_dir/sample.txt"
+  printf 'Line one\nLine two\n' >"$raw"
+
+  run ruby -I "$REPO_ROOT/lib" -e '
+    require "zdots"
+    require "zdots/jobs/ingest_media"
+
+    seen_env = nil
+    job = Zdots::Jobs::IngestMedia.allocate
+    job.instance_variable_set(:@src, Struct.new(:duration_sec, :primer_text, :tags).new(120, "", []))
+    job.define_singleton_method(:apply_corrections) { |text| [text, []] }
+
+    job.define_singleton_method(:distill_call) do |_task, _input, extra_env: {}|
+      seen_env = extra_env
+      "```json\n{\"timeline\":[{\"start_sec\":5,\"end_sec\":40,\"kind\":\"clip\",\"title\":\"Core Thesis\",\"reason\":\"Clear claim\",\"quote\":\"Pair start and end.\"}]}\n```"
+    end
+
+    res = job.send(:extract_timeline, "'"$raw"'")
+    raise "missing AIQ_JSON_SCHEMA" unless seen_env && seen_env["AIQ_JSON_SCHEMA"].to_s.include?("timeline")
+    schema = JSON.parse(seen_env["AIQ_JSON_SCHEMA"])
+    raise "expected array type on timeline" unless schema.dig("properties", "timeline", "type") == "array"
+
+    written = JSON.parse(File.read(res[:path], encoding: "UTF-8"))
+    raise "expected parsed timeline" unless written["timeline"].size == 1
+    puts "extract-timeline-guarded-ok"
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"extract-timeline-guarded-ok"* ]]
+}

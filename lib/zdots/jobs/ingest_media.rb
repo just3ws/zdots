@@ -10,6 +10,7 @@ require_relative "../panoramic_events"
 require "open3"
 require "digest"
 require "fileutils"
+require "json"
 
 module Zdots
   module Jobs
@@ -36,6 +37,31 @@ module Zdots
       # whisper grandchild leaks. Generous + env-overridable — a long source
       # legitimately runs many minutes (first diarize also fetches torch weights).
       RECIPE_TIMEOUT = (ENV["ZDOTS_RECIPE_TIMEOUT"] || 3600).to_i
+
+      TIMELINE_JSON_SCHEMA = {
+        type: "object",
+        additionalProperties: false,
+        required: ["timeline"],
+        properties: {
+          timeline: {
+            type: "array",
+            minItems: 1,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: %w[start_sec end_sec kind title reason quote],
+              properties: {
+                start_sec: { type: "integer", minimum: 0 },
+                end_sec: { type: "integer", minimum: 1 },
+                kind: { type: "string", enum: %w[clip chapter highlight] },
+                title: { type: "string", minLength: 1 },
+                reason: { type: "string", minLength: 1 },
+                quote: { type: "string" }
+              }
+            }
+          }
+        }
+      }.freeze
 
       # ── Declared pipeline (Z-188) ────────────────────────────────────────────
       # Single source of truth for the ingest process SHAPE. #run walks this list;
@@ -543,15 +569,61 @@ module Zdots
       # fast, not hang the whole map/reduce. Env-overridable.
       DISTILL_LOCAL_TIMEOUT = (ENV["ZDOTS_DISTILL_LOCAL_TIMEOUT"] || 900).to_i
 
-      # Timeline stage: asks the LLM to extract a curated timeline of moments in JSON.
+      # Timeline stage: asks the LLM to extract a curated timeline of moments in JSON
+      # under strict schema decoding and binary invariant checks before persisting.
       def extract_timeline(raw_path)
         source = timestamped_transcript(raw_path)
         out = raw_path.sub(/\.txt\z/, ".timeline.json")
         result, model = timeline_llm(source)
+        validated = validate_timeline!(result)
 
-        json_str = result.gsub(/\A```(?:json)?\s*|\s*```\z/, "").strip
-        File.write(out, json_str)
-        { path: out, params: { "model" => model, "input_chars" => source.length } }
+        File.write(out, "#{JSON.pretty_generate(validated)}\n")
+        { path: out, params: { "model" => model, "input_chars" => source.length, "clips" => validated.fetch("timeline").size } }
+      end
+
+      def validate_timeline!(raw_text)
+        cleaned = raw_text.to_s.force_encoding(Encoding::UTF_8).gsub(/\A```(?:json)?\s*|\s*```\z/, "").strip
+        raise "timeline output is empty" if cleaned.empty?
+
+        parsed = JSON.parse(cleaned)
+        entries = parsed.is_a?(Hash) ? parsed["timeline"] : nil
+        raise "timeline output missing non-empty timeline array" unless entries.is_a?(Array) && !entries.empty?
+
+        max_sec = @src&.duration_sec.to_i
+        seen_spans = {}
+        seen_moments = {}
+
+        entries.each_with_index do |entry, idx|
+          raise "timeline entry #{idx} must be an object" unless entry.is_a?(Hash)
+
+          start_sec = entry["start_sec"]
+          end_sec = entry["end_sec"]
+          unless start_sec.is_a?(Numeric) && end_sec.is_a?(Numeric) && start_sec >= 0 && end_sec > start_sec
+            raise "timeline entry #{idx} has invalid bounds (#{start_sec.inspect}..#{end_sec.inspect})"
+          end
+          if max_sec.positive? && end_sec > max_sec + 5
+            raise "timeline entry #{idx} exceeds duration (#{end_sec}s > #{max_sec}s)"
+          end
+
+          title = entry["title"].to_s.strip
+          raise "timeline entry #{idx} missing title" if title.empty?
+
+          span_key = [start_sec.to_i, end_sec.to_i]
+          raise "timeline output contains duplicate span #{span_key.inspect}" if seen_spans[span_key]
+
+          seen_spans[span_key] = true
+
+          moment_sig = "#{title} #{entry['quote']}".downcase.gsub(/\s+/, " ").strip
+          next if moment_sig.length < 12
+
+          raise "timeline output contains duplicate moment (#{title})" if seen_moments[moment_sig]
+
+          seen_moments[moment_sig] = true
+        end
+
+        parsed
+      rescue JSON::ParserError => e
+        raise "timeline output invalid JSON: #{e.message}"
       end
 
       # Embedded stage: slice the cleaned transcript into paragraphs and queue for
@@ -589,7 +661,8 @@ module Zdots
       end
 
       def timeline_llm(source)
-        [ai_distill(source, TIMELINE_TASK, TIMELINE_MAP_TASK, TIMELINE_REDUCE_TASK), "local"]
+        extra_env = { "AIQ_JSON_SCHEMA" => JSON.generate(TIMELINE_JSON_SCHEMA) }
+        [ai_distill(source, TIMELINE_TASK, TIMELINE_MAP_TASK, TIMELINE_REDUCE_TASK, extra_env: extra_env), "local"]
       end
 
       TIMELINE_TASK =
@@ -637,26 +710,26 @@ module Zdots
       DISTILL_CEILING = (ENV["AIQ_MAX_BYTES"] || "32768").to_i
       DISTILL_WINDOW  = (DISTILL_CEILING * 0.85).to_i # headroom for normalization
 
-      def ai_distill(transcript, task_str = DISTILL_TASK, map_task_str = DISTILL_MAP_TASK, reduce_task_str = DISTILL_REDUCE_TASK)
+      def ai_distill(transcript, task_str = DISTILL_TASK, map_task_str = DISTILL_MAP_TASK, reduce_task_str = DISTILL_REDUCE_TASK, extra_env: {})
         windows = split_for_distill(transcript)
         task = task_str.dup
         task += "\n\nAdditional Context for this video: #{@src.primer_text}" if @src && @src.primer_text.to_s.strip != ""
-        return distill_call(task, transcript) if windows.size <= 1
+        return distill_call(task, transcript, extra_env: extra_env) if windows.size <= 1
 
         map_task = map_task_str.dup
         map_task += "\n\nAdditional Context for this video: #{@src.primer_text}" if @src && @src.primer_text.to_s.strip != ""
-        partials = windows.map { |w| distill_call(map_task, w) }
+        partials = windows.map { |w| distill_call(map_task, w, extra_env: extra_env) }
         reduce_task = reduce_task_str.dup
         reduce_task += "\n\nAdditional Context for this video: #{@src.primer_text}" if @src && @src.primer_text.to_s.strip != ""
-        reduce_partials(partials.join("\n\n"), reduce_task)
+        reduce_partials(partials.join("\n\n"), reduce_task, extra_env: extra_env)
       end
 
-      def reduce_partials(text, reduce_task_str = DISTILL_REDUCE_TASK)
+      def reduce_partials(text, reduce_task_str = DISTILL_REDUCE_TASK, extra_env: {})
         windows = split_for_distill(text)
-        return distill_call(reduce_task_str, text) if windows.size <= 1
+        return distill_call(reduce_task_str, text, extra_env: extra_env) if windows.size <= 1
 
-        folded = windows.map { |w| distill_call(reduce_task_str, w) }
-        reduce_partials(folded.join("\n\n"), reduce_task_str)
+        folded = windows.map { |w| distill_call(reduce_task_str, w, extra_env: extra_env) }
+        reduce_partials(folded.join("\n\n"), reduce_task_str, extra_env: extra_env)
       end
 
       # Split into <DISTILL_WINDOW-byte windows on whole units — lines when the text
@@ -697,9 +770,9 @@ module Zdots
         chunks
       end
 
-      def distill_call(task, input)
+      def distill_call(task, input, extra_env: {})
         ai_query = File.join(Zdots::ZDOTDIR, "bin", "ai-query")
-        env = { "AIQ_MAX_TOKENS" => ENV.fetch("ZDOTS_DISTILL_MAX_TOKENS", "1024") }
+        env = { "AIQ_MAX_TOKENS" => ENV.fetch("ZDOTS_DISTILL_MAX_TOKENS", "1024") }.merge(extra_env)
         out, status = Zdots.run_bounded(env, ai_query, "--timeout", DISTILL_LOCAL_TIMEOUT.to_s, task, stdin_data: input, timeout: DISTILL_LOCAL_TIMEOUT)
         raise "ai-query failed (exit #{status.exitstatus})" unless status.success?
 
