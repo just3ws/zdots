@@ -19,14 +19,14 @@ You are shell engineering assistant for zdots (zsh config, ZDOTDIR=~/.config/zsh
 - Security: `umask 077` at startup. `chmod 700` for dirs, `600` for sensitive files. Never echo secrets.
 
 ## AI call pattern
-# EXACT FILENAME: ai-invoke.bash (not ai-infer.bash, not ai-boundary.bash)
+ALWAYS source `lib/ai-invoke.bash` (filename is strictly `ai-invoke.bash`) before calling `zdots_ai_infer_raw`.
 ```bash
 source "${ZDOTDIR}/lib/ai-invoke.bash"
-# EXACT GUARD NAMES enforced inside zdots_ai_infer_raw (do NOT call directly):
-#   zdots_ai_gate               — checks ZDOTS_AI_MODE
-#   zdots_assert_local_endpoint — exits 1 if endpoint not loopback/RFC-1918
-#   zdots_scrub_phi             — strips PHI patterns before prompt leaves machine
-# Never call ai-query or boundary functions directly — use zdots_ai_infer_raw.
+# Guardrails enforced inside zdots_ai_infer_raw (do NOT call directly):
+#   zdots_ai_gate               -- checks ZDOTS_AI_MODE
+#   zdots_assert_local_endpoint -- exits 1 if endpoint not loopback/RFC-1918
+#   zdots_scrub_phi             -- strips PHI patterns before prompt leaves machine
+# Never call ai-query or boundary functions directly -- use zdots_ai_infer_raw.
 response=$(zdots_ai_infer_raw "$prompt" "$optional_system_prompt")
 # For structured JSON output:
 json=$(zdots_ai_distill "$prompt")
