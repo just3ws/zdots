@@ -237,7 +237,9 @@ module Zdots
         end
 
         if terms.size < 100
-          global = Zdots.db[:known_terms].where(tags: []).order(:canonical)
+          global = Zdots.db[:known_terms]
+                        .where(Sequel.lit("COALESCE(array_length(tags, 1), 0) = 0"))
+                        .order(:canonical)
           global = global.exclude(canonical: terms) unless terms.empty?
           global = global.limit(100 - terms.size).select_map(:canonical)
           terms += global
@@ -501,12 +503,12 @@ module Zdots
         terms = if source_tags.any?
                   terms.where(
                     Sequel.|(
-                      { tags: [] },
+                      Sequel.lit("COALESCE(array_length(tags, 1), 0) = 0"),
                       Sequel.pg_array_op(:tags).overlaps(Sequel.pg_array(source_tags, :text))
                     )
                   )
                 else
-                  terms.where(tags: [])
+                  terms.where(Sequel.lit("COALESCE(array_length(tags, 1), 0) = 0"))
                 end
 
         terms.select(:canonical, :aliases, :category).each do |t|

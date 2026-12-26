@@ -110,6 +110,21 @@ JSON
     long_text = ("One sentence here. Two sentences there. " * 40).strip
     para = Zdots::Jobs::TranscribeChunk.paragraphize_transcript(long_text, target_chars: 200)
     raise "expected multi-paragraph output" unless para.split("\n\n").size > 3
+
+    cat_abs = File.join("'"$tmp_dir"'", "abs")
+    FileUtils.mkdir_p(cat_abs)
+    File.write("#{cat_abs}/c0.txt", "Start.")
+    File.write("#{cat_abs}/c0.json", { transcription: [{ timestamps: { from: "00:00:02,000", to: "00:00:05,000" }, text: "First window." }] }.to_json)
+    File.write("#{cat_abs}/c1.txt", "Second.")
+    File.write("#{cat_abs}/c1.json", { transcription: [
+      { timestamps: { from: "00:09:49,000", to: "00:09:53,000" }, text: "Already offset overlap skipped." },
+      { timestamps: { from: "00:10:05,000", to: "00:10:10,000" }, text: "Already offset kept." }
+    ] }.to_json)
+    abs_vtt = "#{cat_abs}/stitched_abs.vtt"
+    Zdots::Jobs::TranscribeChunk.write_stitched_vtt([Row.new(0, "#{cat_abs}/c0.txt"), Row.new(1, "#{cat_abs}/c1.txt")], abs_vtt)
+    av = File.read(abs_vtt)
+    raise "should skip already-offset overlap" if av.include?("Already offset overlap skipped.")
+    raise "should preserve 00:10:05.000 without double shift" unless av.include?("00:10:05.000 --> 00:10:10.000")
     puts "stitched-vtt-ok"
   '
   [ "$status" -eq 0 ]

@@ -145,17 +145,27 @@ module Zdots
 
           data = JSON.parse(File.read(json_path))
           offset = r.chunk_index.to_i * step
-          Array(data["transcription"]).each do |seg|
+          parsed_segs = Array(data["transcription"]).filter_map do |seg|
             ts_from = parse_whisper_ts(seg.dig("timestamps", "from"))
             ts_to = parse_whisper_ts(seg.dig("timestamps", "to"))
-            next unless ts_from && ts_to
-            next if r.chunk_index.to_i.positive? && ts_from < overlap
-
             text = seg["text"].to_s.strip
-            next if text.empty?
+            next unless ts_from && ts_to && !text.empty?
+
+            [ts_from, ts_to, text]
+          end
+          next if parsed_segs.empty?
+
+          # whisper-cli --offset-t already emits absolute timestamps (>= offset), whereas
+          # pre-sliced audio emits chunk-relative timestamps starting near 0.
+          already_offset = r.chunk_index.to_i.positive? && parsed_segs.all? { |from, _, _| from >= offset - 1.0 }
+          shift = already_offset ? 0.0 : offset
+
+          parsed_segs.each do |ts_from, ts_to, text|
+            rel_from = already_offset ? (ts_from - offset) : ts_from
+            next if r.chunk_index.to_i.positive? && rel_from < overlap
 
             any_cue = true
-            cues << "#{format_vtt_ts(offset + ts_from)} --> #{format_vtt_ts(offset + ts_to)}"
+            cues << "#{format_vtt_ts(shift + ts_from)} --> #{format_vtt_ts(shift + ts_to)}"
             cues << text
             cues << ""
           end
