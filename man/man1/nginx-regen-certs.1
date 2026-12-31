@@ -1,4 +1,4 @@
-.TH NGINX-REGEN-CERTS 1 "2026-07-21" "zdots" "zdots manual"
+.TH NGINX-REGEN-CERTS 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 nginx-regen-certs \- Deploy the tracked nginx vhosts to the dir nginx loads, regenerate the local
 .SH SYNOPSIS
@@ -10,7 +10,9 @@ Usage: nginx-regen-certs [--dry-run] [--prune]
 Deploy the tracked nginx vhosts to the dir nginx loads, regenerate the local
 mkcert TLS cert so it covers every hostname nginx serves (plus zdots.localhost),
 then validate and graceful-reload nginx. Backs up the old cert and restores it
-if anything fails; deployed-only vhosts are preserved.
+if anything fails; deployed-only vhosts are preserved. A deployed vhost that
+serves a host in etc/nginx/retired-hosts is renamed to .disabled, and that host
+leaves the cert.
 
 Options:
   --dry-run   Show the resolved SAN set and planned actions; change nothing

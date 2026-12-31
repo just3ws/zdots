@@ -1,4 +1,4 @@
-.TH ZDOTS-STORAGE 1 "2026-08-12" "zdots" "zdots manual"
+.TH ZDOTS-STORAGE 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 zdots-storage \- zdots\-storage — Multi\-bucket system storage monitoring & budget attestation
 .SH SYNOPSIS
@@ -21,7 +21,7 @@ Context Buckets Monitored:
   ingest        Staged media & document ingestion sources (~/.local/state/zdots/ingest-sources)
   caches        Tool & package manager caches (uv, codex-runtimes, pnpm, npx, brew)
   logs          Diagnostic trace dumps & archived service logs (~/.local/state/zsh)
-  backups       Stale migration & snapshot backups (colima-xdg-backup, adots-backups)
+  backups       Migration, dotfile, and database backups (colima-xdg-backup, adots-backups, my/backups)
 .fi
 .SH SEE ALSO
 agent-guide(1), zdots-doctor(1)

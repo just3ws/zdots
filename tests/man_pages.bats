@@ -40,3 +40,21 @@ setup() {
   ! grep -qE $'[\x01-\x08\x0b\x0c\x0e-\x1f]|/Users/|'"$HOME" "$fake/man/man1/noisy.1"
   grep -q 'colour red' "$fake/man/man1/noisy.1"
 }
+
+@test "refresh only rewrites generated pages and preserves manual summaries" {
+  fake="$BATS_TEST_TMPDIR/zdots"
+  mkdir -p "$fake/bin" "$fake/man/man1"
+  for name in generated curated mdoc; do
+    printf '#!/bin/sh\necho "Usage: updated"\n' > "$fake/bin/$name"
+    chmod +x "$fake/bin/$name"
+  done
+  printf '.TH CURATED 1\n.SH DESCRIPTION\nHandwritten\n' > "$fake/man/man1/curated.1"
+  printf '.Dd December 1, 2026\n' > "$fake/man/man1/mdoc.1"
+  printf '.TH GENERATED 1\n.SH NAME\nCustom summary\n.SH SYNOPSIS\nSee OPTIONS below (generated from old help).\n' > "$fake/man/man1/generated.1"
+  ZDOTDIR="$fake" run "$REPO_ROOT/libexec/zdots-man-gen" --refresh
+  [ "$status" -eq 0 ]
+  grep -q Handwritten "$fake/man/man1/curated.1"
+  grep -q '^.Dd' "$fake/man/man1/mdoc.1"
+  grep -q 'Custom summary' "$fake/man/man1/generated.1"
+  grep -q 'Usage: updated' "$fake/man/man1/generated.1"
+}

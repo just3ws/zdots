@@ -1,26 +1,28 @@
-.TH NGINX-CTL 1 "2026-07-21" "zdots" "zdots manual"
+.TH NGINX-CTL 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 nginx-ctl \- Manage the system\-domain nginx LaunchDaemon for zdots local URLs.
 .SH SYNOPSIS
 See OPTIONS below (generated from \fBnginx-ctl --help\fR).
 .SH OPTIONS
 .nf
-Usage: nginx-ctl {start|stop|restart|reload|status|health|logs|validate}
+Usage: nginx-ctl {start|stop|restart|reload|status|health|logs|validate|regen-certs|repair}
 
 Manage the system-domain nginx LaunchDaemon for zdots local URLs.
 
 Commands:
-  start      Bootstrap the root LaunchDaemon
-  stop       Boot out the root LaunchDaemon
-  restart    Kickstart the LaunchDaemon, or start it if unloaded
-  reload     Validate config, then graceful reload
-  status     Show launchd and :80 listener state
-  health     Probe configured local hostnames
-  logs       Tail nginx access and error logs
-  validate   Run nginx -t
+  start        Bootstrap the root LaunchDaemon
+  stop         Boot out the root LaunchDaemon
+  restart      Kickstart the LaunchDaemon, or start it if unloaded
+  reload       Validate config, then graceful reload
+  status       Show launchd and :80 listener state
+  health       Probe configured local hostnames
+  logs         Tail nginx access and error logs
+  validate     Run nginx -t
+  regen-certs  Deploy tracked vhosts and regenerate mkcert TLS SANs
+  repair       Repair nginx/log ownership after sudo brew services
 
 Notes:
-  start/stop/restart/reload/validate may prompt for sudo.
+  start/stop/restart/reload/validate/regen-certs/repair may prompt for sudo.
   zsvc nginx delegates here. Full lifecycle: docs/platform-service-plane.md
 .fi
 .SH SEE ALSO

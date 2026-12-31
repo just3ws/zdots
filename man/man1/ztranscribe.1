@@ -1,4 +1,4 @@
-.TH ZTRANSCRIBE 1 "2026-10-20" "zdots" "zdots manual"
+.TH ZTRANSCRIBE 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 ztranscribe \- ztranscribe \-\-from\-wav <wav> \-\-output\-base <base> [options]
 .SH SYNOPSIS
@@ -7,6 +7,7 @@ See OPTIONS below (generated from \fBztranscribe --help\fR).
 .nf
 Usage: ztranscribe <youtube_url> [options]
        ztranscribe --from-wav <wav> --output-base <base> [options]
+       ztranscribe doctor [--json]
 
 High-performance YouTube transcription pipeline. Downloads best audio,
 captures full metadata, and transcribes using whisper.cpp.
@@ -14,7 +15,9 @@ captures full metadata, and transcribes using whisper.cpp.
 Options:
   --keep-media       Keep the original .wav audio file (deleted by default).
   --diarize          Identify speakers (requires HUGGINGFACE_TOKEN).
-  --summarize        Generate an AI summary/cleanup (requires llama-server).
+  --summarize        Generate an AI summary/cleanup (requires AI backend; default: local).
+  --ai-backend <b>   AI backend for --summarize: local (11500), apfel (11434), gateway (11510).
+  --public-content   Confirm content is already public; required with gateway summaries.
   --json-full        Emit token-level confidence (--output-json-full).
   --out-dir <dir>    Override retention dir (default ~/Downloads/transcripts).
   --prompt <text>    Bias whisper toward known vocabulary.

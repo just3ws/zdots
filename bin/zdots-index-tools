@@ -6,10 +6,11 @@
 #   Uses the git tree hash of bin/ as the manifest key. If the hash and the
 #   stored state are unchanged AND the last index is within TTL, the run is
 #   a cheap no-op. Re-indexes when bin/ changes (new/modified command) or
-#   when TTL expires (default 7 days), whichever comes first.
+#   when TTL expires (default 24 hours), whichever comes first.
 #
 # WHAT GETS INDEXED:
 #   tooling:<name>     — full --help output for every executable in bin/
+#   tooling:man:<name> — rendered local man page where available
 #   tooling:catalog    — compact one-liner listing of all commands
 #   tooling:scenarios  — task-to-tool recipes for common agent workflows
 #
@@ -20,7 +21,8 @@
 #
 # Usage:
 #   zdots-index-tools              # normal run (hash + TTL guard)
-#   zdots-index-tools --force      # re-index regardless of state
+#   zdots-index-tools --refresh    # refresh help and generated man pages now
+#   zdots-index-tools --force      # compatibility alias for --refresh
 #   zdots-index-tools --dry-run    # show plan without writing
 #   zdots-index-tools --install    # write + load launchd plist (daily 04:00)
 
@@ -31,12 +33,13 @@ ZDOTDIR="${ZDOTDIR:-$HOME/.config/zsh}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/zsh"
 STATE_FILE="$STATE_DIR/zdots-index-tools.state"
 LOG_FILE="$STATE_DIR/zdots-index-tools.log"
-TTL_SECONDS=$(( 7 * 24 * 3600 ))
+TTL_SECONDS=$(( 24 * 3600 ))
 CMD_TIMEOUT=8
 
 DRY_RUN=0
 FORCE=0
 INSTALL=0
+CORPUS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zdots/tool-corpus"
 
 # Non-user-facing files in bin/ — skip entirely
 SKIP_CMDS=(commit-msg bootstrap __pycache__)
@@ -57,11 +60,11 @@ _die()  { printf '[fail] %s\n' "$*"         | tee -a "$LOG_FILE" >&2; exit 1; }
 # ---------------------------------------------------------------------------
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --force)    FORCE=1 ;;
+    --force|--refresh) FORCE=1 ;;
     --dry-run)  DRY_RUN=1 ;;
     --install)  INSTALL=1 ;;
     -h|--help)
-      sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^#   zdots-index-tools --install/p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) _die "unknown option: $1" ;;
@@ -117,8 +120,8 @@ _help_for() {
     printf '%s (no safe --help; not run while indexing)\n' "${gap#*: }"
     return 0
   fi
-  timeout "$CMD_TIMEOUT" "$ZDOTDIR/bin/$cmd" --help 2>&1 \
-    || timeout "$CMD_TIMEOUT" "$ZDOTDIR/bin/$cmd" -h 2>&1 \
+  "$timeout_cmd" "$CMD_TIMEOUT" "$ZDOTDIR/bin/$cmd" --help 2>&1 \
+    || "$timeout_cmd" "$CMD_TIMEOUT" "$ZDOTDIR/bin/$cmd" -h 2>&1 \
     || printf '(no --help available for %s)\n' "$cmd"
 }
 
@@ -151,6 +154,10 @@ _index_commands() {
   for cmd in "${cmds[@]}"; do
     local help_text summary
     help_text=$(_help_for "$cmd")
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+      mkdir -p "$CORPUS_DIR/help"
+      (umask 077; printf '%s\n' "$help_text" > "$CORPUS_DIR/help/$cmd.txt")
+    fi
     summary=$(printf '%s' "$help_text" | _summary_line)
     [[ -z "$summary" ]] && summary="$cmd"
 
@@ -183,6 +190,51 @@ _index_commands() {
     "tooling-catalog,tooling,platform" \
     "$catalog"
   _ok "catalog (${#cmds[@]} commands)"
+}
+
+_index_man_pages() {
+  local man_dir="$ZDOTDIR/man" page name rendered section
+  [[ -d "$man_dir" ]] || return 0
+  if [[ "$FORCE" -eq 1 && -x "$ZDOTDIR/libexec/zdots-man-gen" ]]; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      _skip "dry-run: would refresh generated .TH man pages"
+    else
+      "$ZDOTDIR/libexec/zdots-man-gen" --refresh || _warn "generated man page refresh had errors"
+    fi
+  fi
+  while IFS= read -r -d '' page; do
+    name="${page##*/}"
+    section="${name##*.}"
+    name="${name%.*}"
+    rendered=$(mandoc -T utf8 "$page" 2>/dev/null || true)
+    [[ -n "$rendered" ]] || continue
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+      mkdir -p "$CORPUS_DIR/man-source" "$CORPUS_DIR/man-text"
+      (umask 077; rm -f "$CORPUS_DIR/man-source/$name.$section"; cp "$page" "$CORPUS_DIR/man-source/$name.$section"; chmod 600 "$CORPUS_DIR/man-source/$name.$section"; printf '%s\n' "$rendered" > "$CORPUS_DIR/man-text/$name.txt")
+      _store "tooling:man:$name" "zdots manual: $name" "tooling,manpage,reference" "$rendered"
+    fi
+  done < <(find "$man_dir" -type f -name '*.[1-9]' -print0)
+  _ok "local man pages captured"
+}
+
+_index_external_man_pages() {
+  local tool page rendered
+  local -a tools=(rg git grep ffmpeg ffprobe typst mandoc yt-dlp)
+  for tool in "${tools[@]}"; do
+    command -v "$tool" >/dev/null 2>&1 || continue
+    page=$(man -w "$tool" 2>/dev/null | head -n 1) || continue
+    [[ -n "$page" && -r "$page" ]] || continue
+    rendered=$(mandoc -T utf8 "$page" 2>/dev/null || true)
+    [[ -n "$rendered" ]] || continue
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+      mkdir -p "$CORPUS_DIR/external-man-source" "$CORPUS_DIR/external-man-text"
+      (umask 077; rm -f "$CORPUS_DIR/external-man-source/$tool.1"; cp "$page" "$CORPUS_DIR/external-man-source/$tool.1"; chmod 600 "$CORPUS_DIR/external-man-source/$tool.1"; printf '%s\n' "$rendered" > "$CORPUS_DIR/external-man-text/$tool.txt")
+      local tags="tooling,manpage,reference,external"
+      [[ "$tool" == ffmpeg || "$tool" == ffprobe || "$tool" == typst || "$tool" == yt-dlp ]] && tags="$tags,media"
+      _store "tooling:man:$tool" "$tool manual" "$tags" "$rendered"
+    fi
+  done
+  _ok "available system manuals captured"
 }
 
 # ---------------------------------------------------------------------------
@@ -471,9 +523,13 @@ main() {
     exit 0
   fi
 
+  local timeout_cmd
+  timeout_cmd=$(command -v timeout || command -v gtimeout) || _die "install coreutils for timeout or gtimeout"
   _log "indexing zdots platform commands and scenarios"
   _index_commands
   _index_scenarios
+  _index_man_pages
+  _index_external_man_pages
 
   if [[ "$DRY_RUN" -eq 0 ]]; then
     printf '%s %s\n' "$(_bin_hash)" "$(date +%s)" > "$STATE_FILE"

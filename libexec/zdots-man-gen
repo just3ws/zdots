@@ -8,6 +8,7 @@
 #
 # Usage:
 #   zdots-man-gen            # generate pages for bin commands lacking one
+#   zdots-man-gen --refresh  # refresh generated .TH pages; keep curated mdoc
 #   zdots-man-gen --check    # exit 1 listing commands with no man page (CI)
 
 set -euo pipefail
@@ -15,33 +16,55 @@ ZDOTDIR="${ZDOTDIR:-$HOME/.config/zsh}"
 MAN1="$ZDOTDIR/man/man1"
 MAN8="$ZDOTDIR/man/man8"
 KNOWN_GAPS="$ZDOTDIR/docs/generated/docs-contract-known-gaps.txt"
-mkdir -p "$MAN1"
 
 usage() {
   cat <<EOF
-Usage: zdots-man-gen [--check]
+Usage: zdots-man-gen [--check | --refresh]
 
 Generate man(1) pages for bin/ commands from their --help output.
-Curated pages in man/man1 + man/man8 are never overwritten — this fills gaps.
+Curated pages in man/man1 and man/man8 are never overwritten.
 
   --check     List commands with no man page and exit 1 (CI mode; writes nothing)
+  --refresh   Regenerate only pages with the generated synopsis
   -h, --help  Show this help
 EOF
 }
 
 check_only=false
-case "${1:-}" in
-  --check) check_only=true ;;
-  -h|--help) usage; exit 0 ;;
-  "") ;;
-  *) printf 'zdots-man-gen: unknown option: %s\n' "$1" >&2; usage >&2; exit 1 ;;
-esac
+refresh_generated=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --check) check_only=true ;;
+    --refresh) refresh_generated=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'zdots-man-gen: unknown option: %s\n' "$1" >&2; usage >&2; exit 1 ;;
+  esac
+  shift
+done
 
+if $check_only && $refresh_generated; then
+  usage >&2
+  exit 1
+fi
+if ! $check_only; then mkdir -p "$MAN1"; fi
+if ! $check_only; then
+  timeout_cmd=$(command -v timeout || command -v gtimeout) || {
+    echo "zdots-man-gen requires timeout or gtimeout" >&2
+    exit 1
+  }
+fi
 missing=0
 for cmd in "$ZDOTDIR"/bin/*; do
   [[ -x "$cmd" && -f "$cmd" ]] || continue
   name="${cmd##*/}"
-  [[ -f "$MAN1/$name.1" || -f "$MAN8/$name.8" ]] && continue
+  page="$MAN1/$name.1"
+  if [[ -f "$page" || -f "$MAN8/$name.8" ]]; then
+    # Handwritten man pages can also start with .TH.
+    if ! $refresh_generated || [[ ! -f "$page" || -L "$page" ]] ||
+       ! grep -q '^\.TH ' "$page" || ! grep -q '^See OPTIONS below (generated from ' "$page"; then
+      continue
+    fi
+  fi
 
   if $check_only; then
     printf 'NO-MAN: %s\n' "$name"
@@ -57,7 +80,7 @@ for cmd in "$ZDOTDIR"/bin/*; do
     # timeout + closed stdin: a --help that serves, prompts, or forks must not hang the sweep.
     # Strip terminal escapes (OSC such as iTerm2's 1337, CSI colours) and other
     # control characters: they break roff and can carry host details.
-    help_text="$(timeout 10 "$cmd" --help </dev/null 2>&1 | head -80 \
+    help_text="$("$timeout_cmd" 10 "$cmd" --help </dev/null 2>&1 | head -80 \
       | LC_ALL=C sed -e $'s/\x1b\\][^\x07]*\x07//g' -e $'s/\x1b\\[[0-9;?]*[ -/]*[@-~]//g' \
       | LC_ALL=C tr -d '\000-\010\013\014\016-\037' \
       | sed -e "s|$ZDOTDIR/bin/||g" -e "s|$HOME|~|g" || true)"
@@ -68,16 +91,31 @@ for cmd in "$ZDOTDIR"/bin/*; do
   desc="$(printf '%s\n' "$help_text" | grep -vE '^[[:space:]]*($|[Uu]sage)' | head -1 | sed 's/^[[:space:]]*//' || true)"
   [[ -n "$desc" ]] || desc="zdots command"
 
+  tmp=$(mktemp "$MAN1/.refresh.XXXXXX")
   {
     printf '.TH %s 1 "%s" "zdots" "zdots manual"\n' "$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')" "$(date +%Y-%m-%d)"
-    printf '.SH NAME\n%s \\- %s\n' "$name" "$(printf '%s' "$desc" | sed 's/[\\-]/\\&/g')"
+    if [[ -f "$page" ]]; then
+      sed -n '/^\.SH NAME$/,/^\.SH SYNOPSIS$/{ /^\.SH SYNOPSIS$/!p; }' "$page"
+    else
+      printf '.SH NAME\n%s \\- %s\n' "$name" "$(printf '%s' "$desc" | sed 's/[\\-]/\\&/g')"
+    fi
     printf '.SH SYNOPSIS\nSee OPTIONS below (generated from \\fB%s --help\\fR).\n' "$name"
     printf '.SH OPTIONS\n.nf\n'
     # Escape roff control characters in verbatim help.
-    printf '%s\n' "$help_text" | sed -e 's/\\/\\\\/g' -e "s/^[.']/\\\\\\&&/"
+    printf '%s\n' "$help_text" | expand | sed -e 's/\\/\\\\/g' -e "s/^[.']/\\\\\\&&/"
     printf '.fi\n.SH SEE ALSO\nagent-guide(1), zdots-doctor(1)\n'
-  } > "$MAN1/$name.1"
-  printf 'generated: %s.1\n' "$name"
+  } > "$tmp"
+  if [[ -f "$page" ]] && cmp -s <(tail -n +2 "$tmp") <(tail -n +2 "$page"); then
+    rm -f "$tmp"
+    continue
+  fi
+  chmod 644 "$tmp"
+  mv "$tmp" "$page"
+  if $refresh_generated; then
+    printf 'refreshed: %s.1\n' "$name"
+  else
+    printf 'generated: %s.1\n' "$name"
+  fi
 done
 
 if $check_only; then

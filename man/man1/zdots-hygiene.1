@@ -1,4 +1,4 @@
-.TH ZDOTS-HYGIENE 1 "2026-08-12" "zdots" "zdots manual"
+.TH ZDOTS-HYGIENE 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 zdots-hygiene \- zdots\-hygiene — Unified system storage hygiene & eviction routine
 .SH SYNOPSIS
@@ -11,18 +11,21 @@ Usage:
   zdots-hygiene [options]
 
 Options:
-  (no flag)     Dry run mode — preview reclaimable space and actions
-  -f, --apply   Execute non-destructive cleanup sweeps
-  -h, --help    Show this help message
+  (no flag)         Dry run mode — preview reclaimable space and actions
+  -f, --apply       Execute non-destructive cleanup sweeps
+  --purge-caches    Also purge regenerable ~/.cache, updater, and HuggingFace caches (requires -f)
+  --purge-browsers  Also purge Chrome/Firefox/Chromium caches (requires -f)
+  -h, --help        Show this help message
 
 Actions Executed on --apply:
   1. Docker/Colima VM: Prune unused images/volumes & run fstrim inside Colima
-  2. Python uv Cache: Clear package/build caches (uv cache clean)
-  3. Homebrew: Remove old formula bottles & clear brew download cache
-  4. Ingestion Buffer: Evict staged media/docs in ingest-sources > 7 days old
-  5. Diagnostic Logs: Remove stale trace dumps (collector-diag-*.jsonl) > 14 days old
-  6. Agent Runtimes: Purge obsolete codex-runtimes cache
-  7. Package Caches: Prune unreferenced pnpm packages, stale npx (>30d), and unused mise versions
+  2. Python Caches: Prune dangling uv entries & purge pip cache
+  3. Security/Build Caches: Purge Trivy DB cache & Go build cache
+  4. Homebrew: Remove old formula bottles & clear brew download cache
+  5. Ingestion & Model Caches: Retained; never age-pruned (ingest-sources, huggingface)
+  6. Diagnostic Logs: Remove stale trace dumps (>14d) & rotated archives (>30d)
+  7. Agent Runtimes: Purge obsolete codex-runtimes cache
+  8. Package Caches: Prune unreferenced pnpm packages, stale npx (>30d), and unused mise versions
 .fi
 .SH SEE ALSO
 agent-guide(1), zdots-doctor(1)

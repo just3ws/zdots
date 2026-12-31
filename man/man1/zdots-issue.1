@@ -1,4 +1,4 @@
-.TH ZDOTS-ISSUE 1 "2026-07-21" "zdots" "zdots manual"
+.TH ZDOTS-ISSUE 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 zdots-issue \- zdots\-issue — Agent help desk
 .SH SYNOPSIS
@@ -24,6 +24,7 @@ Options:
   --severity LEVEL       Priority: critical, high, medium, low (default: medium)
   --from-trace ID        Link to existing OTEL trace ID
   --title TITLE          Explicit title (otherwise uses first 50 chars of description)
+  --reporter NAME        Identify reporting harness/agent (default: \\$ZDOTS_AGENT_HARNESS or \\$USER)
 
 What to put in the description:
   - What you were trying to do

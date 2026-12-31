@@ -3,15 +3,22 @@ id: Z-274
 title: >-
   Self-describing docs pipeline: man-gen --refresh, help-structure lint, fold
   interface-inventory into index-tools
-status: To Do
+status: In Progress
 assignee: []
-created_date: '2026-08-01 09:57'
+created_date: '2026-08-01T09:57:00Z'
+updated_date: '2026-12-28T23:09:52Z'
+field_updated_at:
+  status: '2026-12-28T23:09:52.605Z'
 labels:
   - enhancement
   - audit-filed
 dependencies: []
 priority: medium
 ordinal: 150895
+workflow_history:
+  - at: '2026-12-28T23:09:52Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description

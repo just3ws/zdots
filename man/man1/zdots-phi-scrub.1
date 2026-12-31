@@ -1,15 +1,17 @@
-.TH ZDOTS-PHI-SCRUB 1 "2026-07-21" "zdots" "zdots manual"
+.TH ZDOTS-PHI-SCRUB 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 zdots-phi-scrub \- Redact PHI and secrets from stdin using RE2 patterns.
 .SH SYNOPSIS
 See OPTIONS below (generated from \fBzdots-phi-scrub --help\fR).
 .SH OPTIONS
 .nf
-Usage of $HOME/.config/zsh/bin/zdots-phi-scrub:
+Usage of zdots-phi-scrub:
   -check
-    	suppress pattern check mode: exit 0 if stdin matches a suppress pattern
+        suppress pattern check mode: exit 0 if stdin matches a suppress pattern
   -init
-    	preload and validate the registry
+        preload and validate the registry
+  -serve
+        resident mode (Z-283): NUL-framed request/response loop on stdio; one registry load per process
 .fi
 .SH SEE ALSO
 agent-guide(1), zdots-doctor(1)

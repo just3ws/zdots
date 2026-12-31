@@ -1,17 +1,19 @@
-.TH ZDOTS-STATUS 1 "2026-08-01" "zdots" "zdots manual"
+.TH ZDOTS-STATUS 1 "2026-12-28" "zdots" "zdots manual"
 .SH NAME
 zdots-status \- # bin/zdots\-status — Live TUI dashboard for Zdots platform health.
 .SH SYNOPSIS
 See OPTIONS below (generated from \fBzdots-status --help\fR).
 .SH OPTIONS
 .nf
-# bin/zdots-status — Live TUI dashboard for Zdots platform health.
-#
-# Paints a self-refreshing panel in the alternate screen showing service
-# status, shell environment, home-dir warnings, and storage at a glance.
-#
-# Usage: zdots-status [--once] [--interval N]
-#   --once        Draw once and exit (no live refresh)
+bin/zdots-status — Live TUI dashboard for Zdots platform health.
+
+Paints a self-refreshing panel in the alternate screen showing service
+status, shell environment, home-dir warnings, and storage at a glance.
+
+Usage: zdots-status [--once] [--interval N]
+  --once        Draw once and exit (no live refresh)
+  --interval N  Refresh every N seconds (default: 5)
+  -h, --help    Show this help
 .fi
 .SH SEE ALSO
 agent-guide(1), zdots-doctor(1)
