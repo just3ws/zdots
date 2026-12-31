@@ -258,25 +258,23 @@ _call_tool_fail() {
   ' >/dev/null
 }
 
-@test "E3: tools/list advertises exactly 11 tools" {
+@test "E3: tools/list advertises exactly 13 tools" {
   response=$(_mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
   count=$(printf '%s\n' "$response" | jq '.result.tools | length')
-  [ "$count" -eq 11 ]
+  [ "$count" -eq 13 ]
 }
 
 @test "E4: advertised tool names match expected set" {
   response=$(_mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
   names=$(printf '%s\n' "$response" | jq -r '.result.tools[].name' | sort | tr '\n' ',')
-  [ "$names" = "ctx_add_lesson,ctx_add_methodology,ctx_capture,ctx_enqueue,ctx_hydrate,ctx_jobs,ctx_pipeline_events,ctx_query,ctx_semantic_search,ctx_status,living_docs," ]
+  [ "$names" = "ctx_add_lesson,ctx_add_methodology,ctx_capture,ctx_enqueue,ctx_hydrate,ctx_jobs,ctx_panoramic_brief,ctx_pipeline_events,ctx_query,ctx_recommendations,ctx_semantic_search,ctx_status,living_docs," ]
 }
 
 @test "E5: every dispatched tool is advertised (no silent dispatch)" {
   response=$(_mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
   advertised=$(printf '%s\n' "$response" | jq -r '.result.tools[].name' | sort)
-  dispatched="ctx_add_lesson ctx_add_methodology ctx_capture ctx_enqueue ctx_hydrate ctx_jobs ctx_query ctx_semantic_search ctx_status living_docs"
-  for tool in $dispatched; do
-    printf '%s\n' "$advertised" | grep -qx "$tool" || { echo "DISPATCH GAP: $tool not in tools/list"; false; }
-  done
+  dispatched=$(awk -F'"' '/^def call_tool\(/,/^end$/ { if ($1 ~ /^[[:space:]]*when /) print $2 }' "$BIN/ctx-mcp" | sort)
+  diff -u <(printf '%s\n' "$dispatched") <(printf '%s\n' "$advertised")
 }
 
 # ===========================================================================
