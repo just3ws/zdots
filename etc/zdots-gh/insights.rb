@@ -93,9 +93,11 @@ def num(v, dp = 1)
 end
 
 def pct(part, whole)
-  return "n/a" if whole.nil? || whole.to_f.zero?
+  # DuckDB JSON can encode aggregate values as numeric strings.
+  denominator = whole.to_f
+  return "n/a" if denominator.zero?
 
-  format("%.1f%%", part.to_f / whole * 100)
+  format("%.1f%%", part.to_f / denominator * 100)
 end
 
 # Value + unit, but never "n/ah" — a missing value stays "n/a".

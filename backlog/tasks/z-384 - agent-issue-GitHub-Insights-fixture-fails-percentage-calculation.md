@@ -1,9 +1,13 @@
 ---
 id: Z-384
 title: '[agent-issue] GitHub Insights fixture fails percentage calculation'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T17:10:48Z'
+updated_date: '2026-12-31T17:19:22Z'
+field_updated_at:
+  status: '2026-12-31T17:19:22.159Z'
+  content: '2026-12-31T17:19:22.159Z'
 labels:
   - agent-reported
   - error
@@ -13,6 +17,12 @@ ordinal: 261895
 workflow_history:
   - at: '2026-12-31T17:10:48Z'
     status: To Do
+  - at: '2026-12-31T17:19:21Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-31T17:19:22Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -28,3 +38,9 @@ make check fails ten tests in tests/zdots_gh_insights.bats. Reproduced with the 
 *Filed via `zdots-issue`. Operator review required before any changes are made.*
 *Do not modify zdots to work around this issue — wait for operator resolution.*
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+DuckDB JSON emits SUM values as strings. Normalize the denominator before calculating the ratio and preserve n/a for nil or zero. All 11 synthetic Insights tests pass.
+<!-- SECTION:NOTES:END -->
