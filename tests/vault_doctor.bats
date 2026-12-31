@@ -65,3 +65,18 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"Usage: zdots-vault-doctor"* ]]
 }
+
+@test "vault-doctor: inbound links use the destination, not the label or fragment" {
+  corpus="$BATS_TEST_TMPDIR/links"
+  mkdir -p "$corpus"
+  echo '[label](target.md#intro)' > "$corpus/source.md"
+  echo 'TODO' > "$corpus/target.md"
+  echo 'TODO' > "$corpus/label.md"
+  run "$BIN" "$corpus" --json
+  [ "$status" -eq 0 ]
+  jq -e '
+    def rules($file): .queue[] | select(.id | endswith($file)) | [.fired[].rule];
+    (rules("/target.md") | index("orphan") == null) and
+    (rules("/label.md") | index("orphan") != null)
+  ' <<< "$output" >/dev/null
+}

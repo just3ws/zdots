@@ -212,7 +212,7 @@ def inbound_counts(docs)
   inbound = Hash.new(0)
   docs.each_value do |path|
     _fm, body = parse_doc(path)
-    body.scan(MD_LINK).each_value { |target,| inbound[File.basename(target, ".md")] += 1 }
+    body.scan(MD_LINK) { |_label, target,| inbound[File.basename(target, ".md")] += 1 }
   end
   inbound
 end
