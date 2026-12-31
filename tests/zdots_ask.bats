@@ -134,3 +134,10 @@ YAML
     fi
   done < <(yq -r '.domains[].name' "$REPO_ROOT/etc/prompts/domains.yaml")
 }
+
+@test "zdots_ask: media routes editing requests and ignores jobs" {
+  run "$ZDOTS_ASK" --dry-run "edit a video montage"
+  [[ "$output" == *"domain=media"* ]]
+  run "$ZDOTS_ASK" --dry-run "list queued jobs"
+  [[ "$output" == *"domain=default"* ]]
+}

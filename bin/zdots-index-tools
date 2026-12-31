@@ -39,6 +39,7 @@ CMD_TIMEOUT=8
 DRY_RUN=0
 FORCE=0
 INSTALL=0
+MEDIA_PIPELINE_ROOT="${ZDOTS_MEDIA_PIPELINE_ROOT:-$HOME/github.com/just3ws/media-pipeline}"
 CORPUS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zdots/tool-corpus"
 
 # Non-user-facing files in bin/ — skip entirely
@@ -237,6 +238,23 @@ _index_external_man_pages() {
   _ok "available system manuals captured"
 }
 
+_index_media_pipeline() {
+  [[ -d "$MEDIA_PIPELINE_ROOT" ]] || { _skip "media-pipeline repo not found at $MEDIA_PIPELINE_ROOT"; return 0; }
+  if [[ "$DRY_RUN" -eq 1 ]]; then _skip "dry-run: would index media-pipeline"; return 0; fi
+  local help_text capability_text
+  help_text=$(cd "$MEDIA_PIPELINE_ROOT" && "$timeout_cmd" "$CMD_TIMEOUT" ./bin/mp --help 2>/dev/null) || help_text=""
+  capability_text=$(cd "$MEDIA_PIPELINE_ROOT" && "$timeout_cmd" "$CMD_TIMEOUT" bundle exec ./bin/mp capabilities 2>/dev/null) || capability_text=""
+  [[ -n "$help_text$capability_text" ]] || { _warn "media-pipeline returned no capability documentation"; return 0; }
+  if [[ "$DRY_RUN" -eq 0 ]]; then
+    mkdir -p "$CORPUS_DIR/help"
+    (umask 077; printf '%s\n' "$help_text" > "$CORPUS_DIR/help/media-pipeline.txt"; printf '%s\n' "$capability_text" > "$CORPUS_DIR/help/media-pipeline-capabilities.txt")
+  fi
+  _store "tooling:media-pipeline" "media-pipeline command and capabilities" "tooling,media,audio,video,recording" "$help_text
+
+$capability_text"
+  _ok "media-pipeline capabilities indexed"
+}
+
 # ---------------------------------------------------------------------------
 # Scenario index — task-to-tool recipes for common agent workflows.
 # These make the safe, correct tool the top search result for natural-language
@@ -304,6 +322,7 @@ cmd | ai-query "summarize this"   # never: curl the llama.cpp HTTP API directly
 ```
 zdots-ask "prompt"                # routes through zdots_ai_gate, adds context
 zdots-ask --domain ruby "..."     # domain-aware routing
+zdots-ask --domain media "..."    # grounded recording/editing idea generation
 ```
 
 **Check what the local model can actually do**
@@ -430,6 +449,24 @@ zdots-ctx metrics-loop
 
 ---
 
+## Media production and idea generation
+
+**Find tools for a recording or edit**
+```
+zdots-ctx hydrate tooling-catalog
+zdots-ctx query --semantic "recording audio video transitions clips"
+zdots-ctx query tooling:media-pipeline
+ztranscribe --help
+```
+
+**Generate grounded creative combinations**
+```
+zdots-ask --domain media --context media "Suggest three workflow experiments for this source material"
+```
+Use documented local capabilities and inspect `tooling:media-workflow`. Label conceptual cross-domain bridges separately from executable integrations; check rights and source provenance before publication.
+
+---
+
 ## Context reduction for token-heavy workflows
 
 **Pipe any high-output command through rtk to truncate safely**
@@ -454,6 +491,30 @@ SCENARIOS
     "tooling-catalog,tooling,platform,scenarios" \
     "$content"
   _ok "scenarios"
+
+  local media_content
+  media_content=$(cat <<'MEDIA'
+# Media Workflow Guide
+
+These capabilities and relationships are grounded in local command help and manuals:
+
+- OBS is the user's capture surface. Use its UI; do not invent a CLI workflow.
+- `ztranscribe` accepts a local WAV and can emit VTT, SRT, CSV, JSON, and text outputs.
+- `media-pipeline` (`mp`) provides local transcription/search, `clip-montage search|discover|build|queue`, inventory staging, guarded publication, and transcript/caption workflows. See `tooling:media-pipeline` for its current capability manifest.
+- `ffmpeg` transforms, encodes, and assembles media. `ffprobe` checks technical metadata and duration. Use `tooling:man:ffmpeg` and `tooling:man:ffprobe` for exact options.
+- Typst renders source slide decks; mandoc makes local manuals searchable.
+
+User-defined idea lenses:
+- Proximity: direct format, I/O, or workflow relationships.
+- Gravity: anchor in separately identified observed use, user priority, or workflow centrality.
+- Orthogonal gravity: keep a high-gravity anchor while crossing into a different domain.
+- Secondary non-relationships: use an unrelated pairing as an explicitly conceptual analogy, not a software integration.
+
+Give three proposals only when asked for ideation. For each, state tool roles, evidence and bridge, a small reversible experiment, preconditions, unknowns, and rights/source checks. Label executable combinations separately from conceptual prompts.
+MEDIA
+)
+  _store "tooling:media-workflow" "Media workflow and grounded idea generation" "media,tooling-catalog,tooling,scenarios" "$media_content"
+  _ok "media workflow guide"
 }
 
 # ---------------------------------------------------------------------------
@@ -530,6 +591,7 @@ main() {
   _index_scenarios
   _index_man_pages
   _index_external_man_pages
+  _index_media_pipeline
 
   if [[ "$DRY_RUN" -eq 0 ]]; then
     printf '%s %s\n' "$(_bin_hash)" "$(date +%s)" > "$STATE_FILE"

@@ -19,3 +19,6 @@ domains:
 
   - name: shell
     pattern: '\bzsh\b|\bbash\b|\bzle\b|widget|bindkey|conf\.d|set -e|trap|\.zsh\b|zdots-ctl|zdash|ztask|ai.query|\.bash\b|_chk_pass|_chk_fail|umask|launchd|plist|zdots_context'
+
+  - name: media
+    pattern: '\b(record|recordings?|audio|videos?|b.roll|clips?|montage|transitions?|voice|transcrib(e|ing)|transcription|obs|ffmpeg|presentations?|soundtracks?|effects|media.pipeline)\b'
