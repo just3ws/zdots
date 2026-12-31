@@ -493,7 +493,7 @@ SCENARIOS
   _ok "scenarios"
 
   local media_content
-  media_content=$(cat <<'MEDIA'
+  IFS= read -r -d '' media_content <<'MEDIA' || true
 # Media Workflow Guide
 
 These capabilities and relationships are grounded in local command help and manuals:
@@ -512,7 +512,6 @@ User-defined idea lenses:
 
 Give three proposals only when asked for ideation. For each, state tool roles, evidence and bridge, a small reversible experiment, preconditions, unknowns, and rights/source checks. Label executable combinations separately from conceptual prompts.
 MEDIA
-)
   _store "tooling:media-workflow" "Media workflow and grounded idea generation" "media,tooling-catalog,tooling,scenarios" "$media_content"
   _ok "media workflow guide"
 }
