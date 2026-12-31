@@ -43,3 +43,13 @@ skip_in_ci() {
     skip "environment-dependent — run on the local pipeline step (make check); skipped in CI"
   fi
 }
+
+# Homebrew exposes GNU timeout as gtimeout outside the interactive shell.
+run_with_timeout() {
+  local timer
+  timer=$(command -v timeout || command -v gtimeout) || {
+    echo "Tests require timeout or gtimeout (coreutils)" >&2
+    return 127
+  }
+  "$timer" "$@"
+}

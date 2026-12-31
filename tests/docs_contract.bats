@@ -236,7 +236,7 @@ _known_gap() {
       continue
     fi
     rc=0
-    out="$(timeout 5 "$script" --help </dev/null 2>&1)" || rc=$?
+    out="$(run_with_timeout 5 "$script" --help </dev/null 2>&1)" || rc=$?
     if [[ "$rc" -ne 0 ]]; then
       failed+=("$name (rc=$rc)")
       continue

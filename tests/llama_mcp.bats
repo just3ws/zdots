@@ -20,7 +20,7 @@ setup() {
 _mcp() {
   printf '%s\n' "$@" \
     | ZDOTDIR="$REPO_ROOT" ZDOTS_AI_ENDPOINT="http://127.0.0.1:19999" \
-      timeout 10 "$LLAMA_MCP" 2>/dev/null
+      run_with_timeout 10 "$LLAMA_MCP" 2>/dev/null
 }
 
 _call_tool() {

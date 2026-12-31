@@ -53,12 +53,12 @@ MOCK
 # NOTE: ZDOTDIR prefix must go on ruby (right-hand side of pipe), not on printf.
 _mcp() {
   printf '%s\n' "$@" \
-    | ZDOTDIR="$MOCK_DIR" timeout 5 ruby "$BIN/ctx-mcp" 2>/dev/null
+    | ZDOTDIR="$MOCK_DIR" run_with_timeout 5 ruby "$BIN/ctx-mcp" 2>/dev/null
 }
 
 _mcp_fail() {
   printf '%s\n' "$@" \
-    | ZDOTDIR="$FAIL_DIR" timeout 5 ruby "$BIN/ctx-mcp" 2>/dev/null
+    | ZDOTDIR="$FAIL_DIR" run_with_timeout 5 ruby "$BIN/ctx-mcp" 2>/dev/null
 }
 
 _call_tool() {
